@@ -12,6 +12,10 @@ Una página web a pantalla completa en la compu de música que pone videos de Yo
 | Control (celular de Arturo y Carla) | https://sistemas.lospares.com/ambientacion/ (también tarjeta "Ambientación" en el hub sistemas.lospares.com) |
 | Guía de uso para el día a día | https://claude.ai/artifact/5TQKmLFgnmiMimzGYGaZfR |
 
+## Listas cargadas
+
+Desayuno Los Pares (36), Comida Los Pares (34) y Cena Los Pares (32), guardadas como IDs de video, con cambio automático por horario prendido (28-nov-2026). Detalle de canciones: `/mnt/project-files/ambientacion/listas-youtube-por-horario.md`.
+
 ## Dónde vive el código
 
 - Repo **Arpaco07/sistemas** (GitHub Pages, dominio sistemas.lospares.com por el archivo CNAME). Rama `main` se publica sola en 1–2 minutos.
