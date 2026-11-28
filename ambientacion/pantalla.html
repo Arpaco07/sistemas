@@ -339,7 +339,21 @@ function ponerLista(lista, indice){
   const id = idDeLista(lista.youtube_lista);
   barajarAlCargar = lista.aleatorio && indice == null;
   player.loadPlaylist({ listType: "playlist", list: id, index: indice || 0 });
+  revisarQueCargo(lista);
   if (lista.aleatorio && indice != null) setTimeout(() => { try{ player.setShuffle(true); }catch(e){} }, 1500);
+}
+// Si en 12 segundos la lista no arrancó, avisar en el celular (pasa con algunos Mix de YouTube)
+function revisarQueCargo(lista){
+  setTimeout(async () => {
+    if (modo !== "lista" || listaActual !== lista) return;
+    let pl = [], st = -1;
+    try { pl = player.getPlaylist() || []; st = player.getPlayerState(); } catch(e){}
+    if (pl.length || st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
+    const msg = `⚠ La lista "${lista.nombre}" no se pudo poner. Si es un Mix de YouTube, crea una lista normal con esas canciones.`;
+    nota(msg);
+    ultimoReporte = "";
+    await sb.from("amb_estado").update({ ahora_titulo: msg, ahora_video_id: null, ahora_es_pedida: false }).eq("id", 1);
+  }, 12000);
 }
 function idDeLista(txt){
   const m = String(txt).match(/[?&]list=([A-Za-z0-9_-]+)/);

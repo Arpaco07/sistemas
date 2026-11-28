@@ -324,7 +324,19 @@ function pausa(){
 // ---------- Pedidas ----------
 async function pedir(ya){
   const vid = idDeVideo($("linkPedida").value);
-  if (!vid) return toast("Ese link no parece de un video de YouTube", true);
+  if (!vid){
+    // Si pegaron el link de una lista o Mix, se guarda como lista y se pone
+    const lista = idDeLista($("linkPedida").value);
+    if (!lista) return toast("Ese link no parece de YouTube", true);
+    const nombre = (lista.startsWith("RD") ? "Mix de YouTube " : "Lista ") + new Date().toLocaleDateString("es-MX", { day:"numeric", month:"short" });
+    const { data, error } = await sb.from("amb_lista").insert({ nombre, youtube_lista: lista, aleatorio: true, orden: listas.length }).select().single();
+    if (error) return fallo(error);
+    $("linkPedida").value = "";
+    await ponerLista(data.id);
+    toast("Era una lista: la guardé como \"" + nombre + "\" y ya va a sonar");
+    cargarListas();
+    return;
+  }
   const titulo = await tituloDe(vid);
   const { data, error } = await sb.from("amb_pedida").insert({ video_id: vid, titulo }).select().single();
   if (error) return fallo(error);
