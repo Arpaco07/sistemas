@@ -73,6 +73,9 @@
   .vista.activa{display:block}
 
   /* Listas */
+  .item.actual{border-color:var(--gold);background:var(--gold-soft);box-shadow:0 0 0 3px var(--gold-soft)}
+  .item.ya{opacity:.5}
+  .marca{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:700;margin-bottom:3px}
   .item{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line-soft);border-radius:14px;margin-top:8px;background:#0a0a0c}
   .item .cuerpo{flex:1;min-width:0}
   .item .nom{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -162,7 +165,7 @@
       <div id="cola"></div>
     </div>
 
-    <h2>Lo que sigue en la lista</h2>
+    <h2>La lista que va sonando</h2>
     <div class="panel">
       <button id="btnRepetir" style="width:100%" onclick="repetir()">🔁 Repetir esta canción al terminar</button>
       <div class="muted" style="margin-top:8px;font-size:12px">"Poner" la pone ya. "Brincar" la quita de esta lista para que no vuelva a salir.</div>
@@ -391,15 +394,28 @@ function pintarSigue(){
   const firma = JSON.stringify(c);
   if (firma === firmaSigue) return;
   firmaSigue = firma;
-  if (!c || !c.siguientes || !c.siguientes.length){ $("sigue").innerHTML = '<div class="vacio">Cuando suene una lista, aquí ves las que siguen.</div>'; return; }
-  $("sigue").innerHTML = c.siguientes.slice(0, 15).map((x, n) => `
+  if (!c || !c.siguientes || !c.siguientes.length){ $("sigue").innerHTML = '<div class="vacio">Cuando suene una lista, aquí ves cuál va sonando y las que siguen.</div>'; return; }
+  const mini = v => `<img src="https://i.ytimg.com/vi/${v}/default.jpg" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:6px;flex:0 0 auto" />`;
+  const ya = (c.anteriores || []).map(x => `
+    <div class="item ya">
+      ${mini(x.v)}
+      <div class="cuerpo"><div class="nom" data-v="${x.v}">${esc(titulos[x.v] || "…")}</div></div>
+      <button class="chico" onclick="orden('saltar_a',{i:${x.i}});toast('Poniendo esa otra vez')">Otra vez</button>
+    </div>`).join("");
+  const a = c.actual;
+  const ahora = a ? `
+    <div class="item actual" id="sigueActual">
+      ${mini(a.v)}
+      <div class="cuerpo"><div class="marca">${a.sonando ? "▶ Sonando ahora" : "⏸ Aquí va la lista (suena una pedida)"}</div><div class="nom" data-v="${a.v}">${esc(titulos[a.v] || "…")}</div></div>
+    </div>` : "";
+  $("sigue").innerHTML = ya + ahora + c.siguientes.slice(0, 15).map((x, n) => `
     <div class="item">
-      <img src="https://i.ytimg.com/vi/${x.v}/default.jpg" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:6px;flex:0 0 auto" />
+      ${mini(x.v)}
       <div class="cuerpo"><div class="nom" data-v="${x.v}">${n+1}. ${esc(titulos[x.v] || "…")}</div></div>
       <button class="chico oro" onclick="orden('saltar_a',{i:${x.i}});toast('Poniendo esa')">Poner</button>
       <button class="chico peligro" onclick="orden('omitir',{v:'${x.v}'});toast('Brincada, ya no sale')">Brincar</button>
     </div>`).join("") + (c.brincadas ? `<button class="chico" style="margin-top:10px" onclick="orden('restaurar_omitidos');toast('Regresé las brincadas')">Regresar las ${c.brincadas} brincadas</button>` : "");
-  c.siguientes.slice(0, 15).forEach(async x => {
+  [...(c.anteriores || []), ...(a ? [a] : []), ...c.siguientes.slice(0, 15)].forEach(async x => {
     if (titulos[x.v]) return;
     const t = await tituloCache(x.v);
     document.querySelectorAll(`.nom[data-v="${x.v}"]`).forEach(el => { el.textContent = el.textContent.replace("…", t || "Video " + x.v); });

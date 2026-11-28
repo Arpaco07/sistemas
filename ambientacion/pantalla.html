@@ -185,7 +185,14 @@ async function reportarAhora(){
       const i = (base + k) % pl.length;
       if (!omitidos.has(pl[i])) siguientes.push({ i, v: pl[i] });
     }
-    cola = { lista: listaActual.id, nombre: listaActual.nombre, total: pl.length, brincadas: omitidos.size, siguientes };
+    // Las que ya sonaron (las 3 de antes) y la que suena, para marcarla en la lista del celular
+    const anteriores = [];
+    for (let k = 1; k < pl.length && anteriores.length < 3; k++){
+      const i = (base - k + pl.length) % pl.length;
+      if (!omitidos.has(pl[i])) anteriores.unshift({ i, v: pl[i] });
+    }
+    const actual = base >= 0 && pl[base] ? { i: base, v: pl[base], sonando: modo === "lista" } : null;
+    cola = { lista: listaActual.id, nombre: listaActual.nombre, total: pl.length, brincadas: omitidos.size, anteriores, actual, siguientes };
   }
   await sb.from("amb_estado").update({
     ahora_titulo: d.title || null, ahora_video_id: d.video_id,
