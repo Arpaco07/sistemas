@@ -79,7 +79,9 @@
 <div id="inicio">
   <img src="../icon-512.png" alt="Los Pares" />
   <h1>Los Pares · Ambientación</h1>
-  <div class="btn">Toca aquí para empezar</div>
+  <div class="btn" id="btnEsta">Toca aquí para empezar</div>
+  <div class="btn" id="btnOtra" style="display:none">▶ Empezar en la otra pantalla (TV)</div>
+  <p id="notaOtra" style="display:none">La primera vez Chrome pregunta si puede "administrar ventanas": dale <b>Permitir</b> y vuelve a tocar el botón.</p>
   <p>Al tocar, la página se pone en pantalla completa y empieza la música.
      Todo lo demás se controla desde el celular.</p>
 </div>
@@ -261,6 +263,7 @@ function alCambiarEstado(ev){
   const s = ev.data;
   if (s === YT.PlayerState.PLAYING){
     erroresSeguidos = 0;
+    $("aviso").style.display = "none";
     if (barajarAlCargar){
       // Primera vez que carga la lista: barajar y saltar a una canción al azar
       barajarAlCargar = false;
@@ -499,13 +502,44 @@ async function arrancar(){
           .lt("creado", new Date(Date.now() - 3*60*1000).toISOString());
 }
 
-$("inicio").addEventListener("click", async () => {
+// ---- Dos pantallas: mandar el video a la TV sin mover la ventana a mano ----
+let pantallas = null;
+async function leerPantallas(){
+  if (!("getScreenDetails" in window)) return;
+  try {
+    const st = await navigator.permissions.query({ name: "window-management" });
+    if (st.state === "granted") pantallas = await window.getScreenDetails();
+    else if (st.state === "denied") return;
+  } catch(e){ return; }
+  const multiples = pantallas ? pantallas.screens.length > 1 : (window.screen.isExtended === true);
+  if (multiples){ $("btnOtra").style.display = ""; if (!pantallas) $("notaOtra").style.display = ""; }
+}
+function otraPantalla(){
+  if (!pantallas || pantallas.screens.length < 2) return null;
+  const actual = pantallas.currentScreen;
+  return pantallas.screens.find(x => x !== actual && x.label !== actual.label) || pantallas.screens.find(x => x !== actual) || null;
+}
+$("btnOtra").addEventListener("click", async (ev) => {
+  ev.stopPropagation();
+  if (!pantallas){
+    try { pantallas = await window.getScreenDetails(); } catch(e){ nota("Chrome no dio permiso; usa el otro botón"); return; }
+    $("notaOtra").textContent = "Listo, ya tengo permiso. Toca otra vez el botón.";
+    return;
+  }
+  const destino = otraPantalla();
+  empezar(destino);
+});
+leerPantallas();
+
+$("inicio").addEventListener("click", () => empezar(null));
+async function empezar(destino){
+  if (empezado) return;
   $("inicio").style.display = "none";
-  try { await document.documentElement.requestFullscreen(); } catch(e){}
+  try { await document.documentElement.requestFullscreen(destino ? { screen: destino } : {}); } catch(e){}
   try { await navigator.wakeLock.request("screen"); } catch(e){}
   empezado = true;
   arrancar();
-});
+}
 // Doble clic: entrar o salir de pantalla completa
 document.addEventListener("dblclick", () => {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(()=>{});
