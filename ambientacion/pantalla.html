@@ -211,7 +211,7 @@ async function mostrarPromo(promo){
   if (!promo) return;
   const caja = $("promo"), img = caja.querySelector("img");
   await new Promise(res => { img.onload = res; img.onerror = res; img.src = promo.imagen_url; });
-  const tam = estado.promo_tamano || "mediano";
+  const tam = estado.promo_tamano || "completa";
   caja.className = "";
   caja.style.width = "";
   if (tam === "completa"){

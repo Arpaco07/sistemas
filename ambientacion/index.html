@@ -510,7 +510,7 @@ function pintarEstado(){
   $("logoOpa").value = e.logo_opacidad ?? 85;
   if (document.activeElement !== $("volumen")) $("volumen").value = e.volumen ?? 80;
   const marcar = (id, v) => $(id).querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.v === v));
-  marcar("promoTamano", e.promo_tamano || "mediano");
+  marcar("promoTamano", e.promo_tamano || "completa");
   marcar("promoPos", e.promo_posicion || "arriba-der");
   marcar("logoPos", e.logo_posicion || "abajo-der");
   marcar("logoCual", e.logo_url || LOGO_DEFECTO);
