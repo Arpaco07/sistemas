@@ -144,6 +144,9 @@
 
   <!-- ===================== MÚSICA ===================== -->
   <section class="vista activa" id="v-musica">
+    <button class="lleno" style="width:100%;margin-top:22px;padding:18px;font-size:18px" onclick="mananitas()">🎂 Mañanitas</button>
+    <div class="muted" style="margin:6px 4px 0;font-size:12px;text-align:center">Corta lo que suena, pone Las Mañanitas y regresa a la misma canción donde iba.</div>
+
     <h2>Pedir una canción</h2>
     <div class="panel">
       <div class="muted">En YouTube toca <b>Compartir → Copiar enlace</b> y pégalo aquí.</div>
@@ -363,6 +366,12 @@ async function cargarPedidas(){
     <div class="item"><div class="cuerpo"><div class="nom">${i+1}. ${esc(p.titulo || "Video " + p.video_id)}</div></div>
     <button class="chico" onclick="orden('pedida_ya',{id:${p.id}})">Ya</button>
     <button class="chico peligro" onclick="quitarPedida(${p.id})">Quitar</button></div>`).join("") : "";
+}
+
+// ---------- Mañanitas ----------
+async function mananitas(){
+  await orden("video_especial", { url: "./videos/mananitas.mp4", titulo: "Las Mañanitas" });
+  toast("🎂 ¡Van las Mañanitas!");
 }
 
 // ---------- Lo que sigue ----------

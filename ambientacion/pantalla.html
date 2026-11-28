@@ -16,6 +16,9 @@
   #escena{position:fixed;inset:0;background:#000}
   #yt, #yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   #video{position:absolute;inset:0;transition:opacity 1.2s ease}
+  /* Videos propios (Mañanitas) encima de YouTube */
+  #especial{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:6;display:none;opacity:0;transition:opacity 1s ease}
+  #especial.ver{opacity:1}
   #video.apagado{opacity:0}
   /* Tapa encima del video: evita que salgan los controles y títulos de YouTube al mover el mouse */
   #tapa{position:absolute;inset:0;z-index:5}
@@ -69,6 +72,7 @@
 <body>
 <div id="escena">
   <div id="video"><div id="yt"></div></div>
+  <video id="especial" playsinline preload="auto"></video>
   <div id="tapa"></div>
   <div id="aviso">
     <div>Todavía no hay una lista de YouTube.</div>
@@ -264,7 +268,7 @@ function ocultarPromo(){
   promoMostrando = false;
 }
 function siguientePromo(){
-  if (estado.promo_visible === false || !promos.length || promoMostrando) return;
+  if (estado.promo_visible === false || !promos.length || promoMostrando || especialSonando) return;
   promoIdx = promoIdx % promos.length;
   mostrarPromo(promos[promoIdx]);
   promoIdx++;
@@ -332,6 +336,38 @@ async function alFallar(ev){
   await sleep(espera);
   if (modo === "pedida"){ terminarPedida(); return; }
   player.nextVideo();
+}
+
+// ---- Video propio (Mañanitas): corta con fundido, suena encima y regresa a lo que sonaba, en el mismo segundo ----
+let especialSonando = false;
+async function ponerEspecial(url, titulo){
+  if (!url || especialSonando) return;
+  especialSonando = true;
+  await fundirSalida();
+  try { player.pauseVideo(); } catch(e){}
+  const v = $("especial");
+  v.src = new URL(url, location.href).href;
+  v.volume = 1; v.muted = false;
+  v.style.display = "block";
+  v.onended = terminarEspecial;
+  v.onerror = () => { nota("No se pudo poner el video"); terminarEspecial(); };
+  try { await v.play(); } catch(e){ v.muted = true; v.play().catch(()=>{}); }
+  requestAnimationFrame(() => v.classList.add("ver"));
+  $("video").classList.remove("apagado");
+  ultimoReporte = "";
+  sb.from("amb_estado").update({ ahora_titulo: "🎂 " + (titulo || "Video especial"), ahora_video_id: null, ahora_es_pedida: true }).eq("id", 1);
+}
+async function terminarEspecial(){
+  if (!especialSonando) return;
+  const v = $("especial");
+  v.classList.remove("ver");
+  for (let i = 10; i >= 0; i--){ v.volume = i / 10; await new Promise(r => setTimeout(r, 80)); }
+  v.pause(); v.style.display = "none"; v.removeAttribute("src"); v.load();
+  especialSonando = false;
+  ultimoReporte = "";
+  try { player.setVolume(0); player.playVideo(); } catch(e){}
+  cambiando = true;
+  fundirEntrada();
 }
 
 // Quita los subtítulos aunque la cuenta de YouTube los tenga activados
@@ -468,6 +504,7 @@ async function terminarPedida(){
 let vigilando = false;
 let yaCortado = "";   // video que ya se cortó, para no cortarlo dos veces
 async function vigilar(){
+  if (especialSonando) return;
   if (vigilando || !empezado || !listo || cambiando) return;
   vigilando = true;
   try { await vigilarFin(); } finally { vigilando = false; }
@@ -526,7 +563,15 @@ async function revisarComandos(){
 
 async function ejecutar(c){
   const d = c.dato || {};
+  if (especialSonando && ["siguiente","pausa","play","video_especial"].includes(c.accion)){
+    const v = $("especial");
+    if (c.accion === "siguiente") terminarEspecial();
+    else if (c.accion === "pausa") v.pause();
+    else if (c.accion === "play") v.play();
+    return;
+  }
   switch (c.accion){
+    case "video_especial": await ponerEspecial(d.url, d.titulo); break;
     case "siguiente":
       if (modo === "pedida"){ await fundirSalida(); terminarPedida(); }
       else {
