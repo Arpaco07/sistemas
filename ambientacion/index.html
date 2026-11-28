@@ -494,8 +494,8 @@ function pintarEstado(){
   if (document.activeElement !== $("volumen")) $("volumen").value = e.volumen ?? 80;
   const marcar = (id, v) => $(id).querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.v === v));
   marcar("promoTamano", e.promo_tamano || "mediano");
-  marcar("promoPos", e.promo_posicion || "abajo-der");
-  marcar("logoPos", e.logo_posicion || "arriba-der");
+  marcar("promoPos", e.promo_posicion || "arriba-der");
+  marcar("logoPos", e.logo_posicion || "abajo-der");
   const lv = $("logoVista"); const url = e.logo_url || LOGO_DEFECTO;
   if (lv.dataset.url !== url){ lv.dataset.url = url; lv.onerror = () => { lv.src = "../icon-512.png"; }; lv.src = url; }
   $("ahoraTitulo").textContent = e.ahora_titulo || "—";

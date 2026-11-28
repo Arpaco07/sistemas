@@ -180,7 +180,7 @@ function pintarLogo(){
     img.onerror = () => { if (img.src.indexOf("icon-512") < 0) img.src = LOGO_RESPALDO; };
     img.src = url;
   }
-  img.className = "pos-" + (estado.logo_posicion || "arriba-der");
+  img.className = "pos-" + (estado.logo_posicion || "abajo-der");
   img.style.width = (estado.logo_tamano || 12) + "vw";
   img.style.opacity = (estado.logo_opacidad ?? 85) / 100;
   if (estado.logo_visible === false) img.classList.add("oculto");
@@ -194,8 +194,8 @@ let promoIdx = 0, promoTimer = null, promoMostrando = false, promoOcultar = null
 const TAMANOS = { chico: 22, mediano: 32, grande: 45 };
 
 function posPromo(){
-  let pos = estado.promo_posicion || "abajo-der";
-  if (pos === (estado.logo_posicion || "arriba-der") && estado.logo_visible !== false){
+  let pos = estado.promo_posicion || "arriba-der";
+  if (pos === (estado.logo_posicion || "abajo-der") && estado.logo_visible !== false){
     pos = pos.startsWith("arriba") ? pos.replace("arriba","abajo") : pos.replace("abajo","arriba");
   }
   return pos;
