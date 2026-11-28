@@ -260,7 +260,7 @@ function onYouTubeIframeAPIReady(){
   player = new YT.Player("yt", {
     width: "100%", height: "100%",
     playerVars: { autoplay: 1, controls: 0, rel: 0, iv_load_policy: 3, playsinline: 1,
-                  disablekb: 1, fs: 0, modestbranding: 1, origin: location.origin },
+                  disablekb: 1, fs: 0, modestbranding: 1, cc_load_policy: 0, cc_lang_pref: "xx", hl: "es", origin: location.origin },
     events: {
       onReady: () => { listo = true; if (empezado) arrancar(); },
       onStateChange: alCambiarEstado,
@@ -274,6 +274,7 @@ function alCambiarEstado(ev){
   if (s === YT.PlayerState.PLAYING){
     erroresSeguidos = 0;
     $("aviso").style.display = "none";
+    quitarSubtitulos();
     if (barajarAlCargar){
       // Primera vez que carga la lista: barajar y saltar a una canción al azar
       barajarAlCargar = false;
@@ -307,6 +308,15 @@ async function alFallar(ev){
   player.nextVideo();
 }
 
+// Quita los subtítulos aunque la cuenta de YouTube los tenga activados
+function quitarSubtitulos(){
+  const quitar = () => {
+    try { player.setOption("captions", "track", {}); } catch(e){}
+    try { player.unloadModule("captions"); } catch(e){}
+    try { player.unloadModule("cc"); } catch(e){}
+  };
+  quitar(); setTimeout(quitar, 1500); setTimeout(quitar, 5000);
+}
 function volumenObjetivo(){ return Math.max(0, Math.min(100, estado.volumen ?? 80)); }
 function subirVolumen(){ try { player.unMute(); player.setVolume(volumenObjetivo()); } catch(e){} }
 
