@@ -98,7 +98,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const LOGO_DEFECTO = "./logo-los-pares.png";
 const LOGO_RESPALDO = "../icon-512.png";
 const FUNDIDO_MS = 2500;          // fundido al cambiar de canción
-const ANTES_DE_TERMINAR = 3;      // segundos antes del final para meter la pedida
+const ANTES_DE_TERMINAR = 6;      // se corta cada video 6 s antes del final, para que no salgan las sugerencias de YouTube
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -388,18 +388,33 @@ async function terminarPedida(){
 
 // Vigila el final de cada canción para meter la pedida o el cambio de horario a tiempo
 let vigilando = false;
+let yaCortado = "";   // video que ya se cortó, para no cortarlo dos veces
 async function vigilar(){
-  if (vigilando || !empezado || !listo || cambiando || modo !== "lista") return;
+  if (vigilando || !empezado || !listo || cambiando) return;
   vigilando = true;
   try { await vigilarFin(); } finally { vigilando = false; }
 }
 async function vigilarFin(){
-  let dur = 0, t = 0;
-  try { dur = player.getDuration(); t = player.getCurrentTime(); } catch(e){ return; }
-  if (!dur || dur - t > ANTES_DE_TERMINAR) return;
+  let dur = 0, t = 0, vid = "";
+  try {
+    if (player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+    dur = player.getDuration(); t = player.getCurrentTime();
+    vid = (player.getVideoData() || {}).video_id || "";
+  } catch(e){ return; }
+  if (!dur || dur < 30 || dur - t > ANTES_DE_TERMINAR) return;
+  if (vid && vid === yaCortado) return;
+  yaCortado = vid;
+  // Pedida que termina: fundido y sigue la otra pedida o regresa a la lista
+  if (modo === "pedida"){ await fundirSalida(); await terminarPedida(); return; }
+  // Lista: primero las pedidas, luego cambio de horario, si no la siguiente de la lista
   const p = await siguientePedida();
   if (p){ await ponerPedida(p, true); return; }
-  if (listaPendiente){ const l = listaPendiente; listaPendiente = null; await cambiarLista(l); }
+  if (listaPendiente){ const l = listaPendiente; listaPendiente = null; await cambiarLista(l); return; }
+  await fundirSalida();
+  const pl = player.getPlaylist() || [];
+  if (pl.length && player.getPlaylistIndex() >= pl.length - 1) ponerLista(listaActual, 0);
+  else player.nextVideo();
+  fundirEntrada();
 }
 
 function revisarHorario(){
