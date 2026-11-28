@@ -28,6 +28,9 @@
   #logo{position:absolute;z-index:10;transition:opacity .8s ease, width .4s ease;pointer-events:none;
     filter:drop-shadow(0 4px 18px rgba(0,0,0,.55))}
   #logo.oculto{opacity:0 !important}
+  /* Color del logo: automático (blanco con contorno oscuro, se lee en cualquier fondo), blanco o negro */
+  #logo.color-auto{filter:drop-shadow(0 0 1.5px rgba(0,0,0,.95)) drop-shadow(0 0 4px rgba(0,0,0,.7)) drop-shadow(0 3px 14px rgba(0,0,0,.5))}
+  #logo.color-negro{filter:brightness(0) drop-shadow(0 0 3px rgba(255,255,255,.55))}
 
   /* Promo */
   #promo{position:absolute;z-index:11;pointer-events:none;opacity:0;transform:scale(.96);
@@ -219,7 +222,7 @@ function pintarLogo(){
     img.onload = pintarLogo;   // al cargar se ajusta el ancho según la forma del logo
     img.src = url;
   }
-  img.className = "pos-" + (estado.logo_posicion || "abajo-der");
+  img.className = "pos-" + (estado.logo_posicion || "abajo-der") + " color-" + (estado.logo_color || "auto");
   // Logos anchos (como "Los Pares" en letra) se hacen más anchos para que se vean del mismo tamaño que la P
   const forma = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
   const factor = Math.max(1, Math.sqrt(forma));

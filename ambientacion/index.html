@@ -100,7 +100,8 @@
   .esquinas{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:240px;margin:0 auto;aspect-ratio:16/9;border:1px solid var(--line);border-radius:12px;padding:8px;background:#000}
   .esquinas button{padding:0;border-radius:8px;font-size:11px;color:var(--muted)}
   .esquinas button.sel{background:var(--gold);color:#111;border-color:var(--gold)}
-  .logo-vista{display:flex;justify-content:center;margin:6px 0 4px}
+  .logo-vista{display:flex;justify-content:center;margin:6px 0 4px;padding:8px;border-radius:12px;transition:background .3s}
+  .logo-vista.claro{background:#e9e6df}
   .logo-vista img{max-width:200px;max-height:90px;object-fit:contain}
 
   .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 86px);translate:-50% 0;background:#1a1a1e;border:1px solid var(--line);
@@ -237,6 +238,11 @@
         <div class="seg" id="logoCual">
           <button data-v="./logo-los-pares.png">P 84×88</button><button data-v="./logo-los-pares-letra.png">Los Pares</button>
         </div></label>
+      <label class="campo"><span>Color</span>
+        <div class="seg" id="logoColor">
+          <button data-v="auto">Automático</button><button data-v="blanco">Blanco</button><button data-v="negro">Negro</button>
+        </div></label>
+      <div class="muted" style="font-size:12px;margin:-4px 2px 8px">"Automático" lo deja blanco con una orilla oscura para que se vea en videos claros y oscuros. "Negro" sirve para videos con fondo blanco.</div>
       <div class="logo-vista"><img id="logoVista" alt="" /></div>
       <label class="campo"><span>Esquina</span>
         <div class="esquinas" id="logoPos">
@@ -556,6 +562,7 @@ seg("promoTamano", "promo_tamano");
 seg("promoPos", "promo_posicion");
 seg("logoPos", "logo_posicion");
 seg("logoCual", "logo_url");
+seg("logoColor", "logo_color");
 $("promoVisible").onchange = e => guardar({ promo_visible: e.target.checked });
 $("logoVisible").onchange = e => guardar({ logo_visible: e.target.checked });
 function deslizador(id, campo, txt){
@@ -584,6 +591,9 @@ function pintarEstado(){
   marcar("promoPos", e.promo_posicion || "arriba-der");
   marcar("logoPos", e.logo_posicion || "abajo-der");
   marcar("logoCual", e.logo_url || LOGO_DEFECTO);
+  marcar("logoColor", e.logo_color || "auto");
+  $("logoVista").style.filter = e.logo_color === "negro" ? "brightness(0)" : "";
+  $("logoVista").parentElement.classList.toggle("claro", e.logo_color === "negro");
   const lv = $("logoVista"); const url = e.logo_url || LOGO_DEFECTO;
   if (lv.dataset.url !== url){ lv.dataset.url = url; lv.onerror = () => { lv.src = "../icon-512.png"; }; lv.src = url; }
   $("ahoraTitulo").textContent = e.ahora_titulo || "—";
