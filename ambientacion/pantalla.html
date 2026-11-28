@@ -343,7 +343,7 @@ function quitarSubtitulos(){
   };
   quitar(); setTimeout(quitar, 1500); setTimeout(quitar, 5000);
 }
-function volumenObjetivo(){ return Math.max(0, Math.min(100, estado.volumen ?? 80)); }
+function volumenObjetivo(){ return Math.max(0, Math.min(100, estado.volumen ?? 100)); }
 function subirVolumen(){ try { player.unMute(); player.setVolume(volumenObjetivo()); } catch(e){} }
 
 async function fundirSalida(){

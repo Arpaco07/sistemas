@@ -553,7 +553,7 @@ function pintarEstado(){
   $("promoDura").value = e.promo_dura_seg ?? 15; $("duraTxt").textContent = e.promo_dura_seg ?? 15;
   $("logoTam").value = e.logo_tamano ?? 12;
   $("logoOpa").value = e.logo_opacidad ?? 85;
-  if (document.activeElement !== $("volumen")) $("volumen").value = e.volumen ?? 80;
+  if (document.activeElement !== $("volumen")) $("volumen").value = e.volumen ?? 100;
   const marcar = (id, v) => $(id).querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.v === v));
   marcar("promoTamano", e.promo_tamano || "completa");
   marcar("promoPos", e.promo_posicion || "arriba-der");
