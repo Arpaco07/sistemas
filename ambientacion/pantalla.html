@@ -180,10 +180,14 @@ function pintarLogo(){
   if (img.dataset.url !== url){
     img.dataset.url = url;
     img.onerror = () => { if (img.src.indexOf("icon-512") < 0) img.src = LOGO_RESPALDO; };
+    img.onload = pintarLogo;   // al cargar se ajusta el ancho según la forma del logo
     img.src = url;
   }
   img.className = "pos-" + (estado.logo_posicion || "abajo-der");
-  img.style.width = (estado.logo_tamano || 12) + "vw";
+  // Logos anchos (como "Los Pares" en letra) se hacen más anchos para que se vean del mismo tamaño que la P
+  const forma = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
+  const factor = Math.max(1, Math.sqrt(forma));
+  img.style.width = ((estado.logo_tamano || 12) * factor).toFixed(1) + "vw";
   img.style.opacity = (estado.logo_opacidad ?? 85) / 100;
   if (estado.logo_visible === false) img.classList.add("oculto");
   // Si el logo y la promo quedan en la misma esquina, la promo se va a la esquina de abajo contraria

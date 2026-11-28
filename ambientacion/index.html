@@ -98,7 +98,7 @@
   .esquinas button{padding:0;border-radius:8px;font-size:11px;color:var(--muted)}
   .esquinas button.sel{background:var(--gold);color:#111;border-color:var(--gold)}
   .logo-vista{display:flex;justify-content:center;margin:6px 0 4px}
-  .logo-vista img{max-width:120px;max-height:90px;object-fit:contain}
+  .logo-vista img{max-width:200px;max-height:90px;object-fit:contain}
 
   .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 86px);translate:-50% 0;background:#1a1a1e;border:1px solid var(--line);
     padding:11px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;z-index:30;pointer-events:none;max-width:90vw;text-align:center}
@@ -220,6 +220,10 @@
     <h2>Logo encima del video</h2>
     <div class="panel">
       <div class="switch"><div style="font-weight:600">Mostrar logo</div><input type="checkbox" id="logoVisible" /></div>
+      <label class="campo"><span>Cuál logo</span>
+        <div class="seg" id="logoCual">
+          <button data-v="./logo-los-pares.png">P 84×88</button><button data-v="./logo-los-pares-letra.png">Los Pares</button>
+        </div></label>
       <div class="logo-vista"><img id="logoVista" alt="" /></div>
       <label class="campo"><span>Esquina</span>
         <div class="esquinas" id="logoPos">
@@ -230,7 +234,7 @@
       <label class="campo"><span>Transparencia</span><input type="range" id="logoOpa" min="20" max="100" step="5" /></label>
       <div class="fila" style="margin-top:14px">
         <button onclick="$('subirLogo').click()">Cambiar imagen</button>
-        <button onclick="guardar({logo_url:null})">Logo original</button>
+        <button onclick="guardar({logo_url:null})">Regresar a la P</button>
       </div>
       <input type="file" id="subirLogo" accept="image/*" hidden />
       <div class="muted" style="margin-top:8px;font-size:12px">Un PNG con fondo transparente se ve mejor.</div>
@@ -469,6 +473,7 @@ function seg(id, campo){
 seg("promoTamano", "promo_tamano");
 seg("promoPos", "promo_posicion");
 seg("logoPos", "logo_posicion");
+seg("logoCual", "logo_url");
 $("promoVisible").onchange = e => guardar({ promo_visible: e.target.checked });
 $("logoVisible").onchange = e => guardar({ logo_visible: e.target.checked });
 function deslizador(id, campo, txt){
@@ -496,6 +501,7 @@ function pintarEstado(){
   marcar("promoTamano", e.promo_tamano || "mediano");
   marcar("promoPos", e.promo_posicion || "arriba-der");
   marcar("logoPos", e.logo_posicion || "abajo-der");
+  marcar("logoCual", e.logo_url || LOGO_DEFECTO);
   const lv = $("logoVista"); const url = e.logo_url || LOGO_DEFECTO;
   if (lv.dataset.url !== url){ lv.dataset.url = url; lv.onerror = () => { lv.src = "../icon-512.png"; }; lv.src = url; }
   $("ahoraTitulo").textContent = e.ahora_titulo || "—";
