@@ -159,6 +159,13 @@
       <div id="cola"></div>
     </div>
 
+    <h2>Lo que sigue en la lista</h2>
+    <div class="panel">
+      <button id="btnRepetir" style="width:100%" onclick="repetir()">🔁 Repetir esta canción al terminar</button>
+      <div class="muted" style="margin-top:8px;font-size:12px">"Poner" la pone ya. "Brincar" la quita de esta lista para que no vuelva a salir.</div>
+      <div id="sigue"></div>
+    </div>
+
     <h2>Lista que suena</h2>
     <div class="panel">
       <div class="switch">
@@ -358,6 +365,44 @@ async function cargarPedidas(){
     <button class="chico peligro" onclick="quitarPedida(${p.id})">Quitar</button></div>`).join("") : "";
 }
 
+// ---------- Lo que sigue ----------
+const titulos = (() => { try { return JSON.parse(localStorage.getItem("titulos") || "{}"); } catch(e){ return {}; } })();
+async function tituloCache(v){
+  if (titulos[v]) return titulos[v];
+  const t = await tituloDe(v);
+  if (t){ titulos[v] = t; try { localStorage.setItem("titulos", JSON.stringify(titulos)); } catch(e){} }
+  return t;
+}
+let firmaSigue = "";
+function pintarSigue(){
+  const c = estado.cola;
+  const b = $("btnRepetir");
+  b.classList.toggle("lleno", !!estado.repetir_una);
+  b.textContent = estado.repetir_una ? "🔁 Se va a repetir (toca para cancelar)" : "🔁 Repetir esta canción al terminar";
+  const firma = JSON.stringify(c);
+  if (firma === firmaSigue) return;
+  firmaSigue = firma;
+  if (!c || !c.siguientes || !c.siguientes.length){ $("sigue").innerHTML = '<div class="vacio">Cuando suene una lista, aquí ves las que siguen.</div>'; return; }
+  $("sigue").innerHTML = c.siguientes.slice(0, 15).map((x, n) => `
+    <div class="item">
+      <img src="https://i.ytimg.com/vi/${x.v}/default.jpg" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:6px;flex:0 0 auto" />
+      <div class="cuerpo"><div class="nom" data-v="${x.v}">${n+1}. ${esc(titulos[x.v] || "…")}</div></div>
+      <button class="chico oro" onclick="orden('saltar_a',{i:${x.i}});toast('Poniendo esa')">Poner</button>
+      <button class="chico peligro" onclick="orden('omitir',{v:'${x.v}'});toast('Brincada, ya no sale')">Brincar</button>
+    </div>`).join("") + (c.brincadas ? `<button class="chico" style="margin-top:10px" onclick="orden('restaurar_omitidos');toast('Regresé las brincadas')">Regresar las ${c.brincadas} brincadas</button>` : "");
+  c.siguientes.slice(0, 15).forEach(async x => {
+    if (titulos[x.v]) return;
+    const t = await tituloCache(x.v);
+    document.querySelectorAll(`.nom[data-v="${x.v}"]`).forEach(el => { el.textContent = el.textContent.replace("…", t || "Video " + x.v); });
+  });
+}
+async function repetir(){
+  const si = !estado.repetir_una;
+  await guardar({ repetir_una: si });
+  await orden("repetir", { si });
+  toast(si ? "Se repite al terminar" : "Ya no se repite");
+}
+
 // ---------- Listas ----------
 async function cargarListas(){
   const { data } = await sb.from("amb_lista").select("*").order("orden").order("creado");
@@ -517,6 +562,7 @@ function pintarEstado(){
   const lv = $("logoVista"); const url = e.logo_url || LOGO_DEFECTO;
   if (lv.dataset.url !== url){ lv.dataset.url = url; lv.onerror = () => { lv.src = "../icon-512.png"; }; lv.src = url; }
   $("ahoraTitulo").textContent = e.ahora_titulo || "—";
+  pintarSigue();
   $("ahoraTag").style.display = e.ahora_es_pedida ? "" : "none";
   const mini = $("miniatura");
   mini.style.visibility = e.ahora_video_id ? "visible" : "hidden";

@@ -120,6 +120,15 @@ let listaPendiente = null;// cambio de lista por horario: se hace al terminar la
 let erroresSeguidos = 0;
 let ultimoReporte = "";
 let barajarAlCargar = false;
+let repetirUna = false;   // repetir la canción actual una vez al terminar
+let omitidos = new Set(); // canciones de la lista que se brincan siempre (se guardan en esta compu)
+function cargarOmitidos(){
+  try { omitidos = new Set(JSON.parse(localStorage.getItem("omitidos:" + (listaActual && listaActual.id)) || "[]")); }
+  catch(e){ omitidos = new Set(); }
+}
+function guardarOmitidos(){
+  try { localStorage.setItem("omitidos:" + (listaActual && listaActual.id), JSON.stringify([...omitidos])); } catch(e){}
+}
 
 function nota(t){ const n=$("nota"); n.textContent=t; n.classList.add("ver"); clearTimeout(nota._t); nota._t=setTimeout(()=>n.classList.remove("ver"),3500); }
 
@@ -157,12 +166,25 @@ function listaQueToca(){
 async function reportarAhora(){
   if (!player || !player.getVideoData) return;
   const d = player.getVideoData() || {};
-  const firma = (d.video_id||"") + "|" + (d.title||"") + "|" + modo;
+  let pl = [], idx = -1;
+  try { pl = player.getPlaylist() || []; idx = player.getPlaylistIndex(); } catch(e){}
+  const firma = (d.video_id||"") + "|" + (d.title||"") + "|" + modo + "|" + idx + "|" + pl.length + "|" + omitidos.size;
   if (!d.video_id || firma === ultimoReporte) return;
   ultimoReporte = firma;
+  // Lo que sigue en la lista, para verlo en el celular
+  let cola = null;
+  if (listaActual && pl.length){
+    const base = modo === "lista" ? idx : indiceGuardado;
+    const siguientes = [];
+    for (let k = 1; k < pl.length && siguientes.length < 25; k++){
+      const i = (base + k) % pl.length;
+      if (!omitidos.has(pl[i])) siguientes.push({ i, v: pl[i] });
+    }
+    cola = { lista: listaActual.id, nombre: listaActual.nombre, total: pl.length, brincadas: omitidos.size, siguientes };
+  }
   await sb.from("amb_estado").update({
     ahora_titulo: d.title || null, ahora_video_id: d.video_id,
-    ahora_es_pedida: modo === "pedida", pantalla_latido: new Date().toISOString()
+    ahora_es_pedida: modo === "pedida", pantalla_latido: new Date().toISOString(), cola
   }).eq("id",1);
   if (modo === "pedida" && pedidaActual && !pedidaActual.titulo && d.title){
     pedidaActual.titulo = d.title;
@@ -285,6 +307,10 @@ function alCambiarEstado(ev){
         return;
       }
     }
+    if (modo === "lista" && omitidos.size){
+      const v = (player.getVideoData() || {}).video_id;
+      if (v && omitidos.has(v)){ player.nextVideo(); return; }
+    }
     if (!cambiando) subirVolumen();
     setTimeout(reportarAhora, 600);
   }
@@ -348,15 +374,26 @@ async function fundirEntrada(){
 
 function ponerLista(lista, indice){
   listaActual = lista;
+  cargarOmitidos();
   modo = "lista";
   pedidaActual = null;
   $("aviso").style.display = lista ? "none" : "flex";
   if (!lista){ try{ player.stopVideo(); }catch(e){} return; }
-  const id = idDeLista(lista.youtube_lista);
-  barajarAlCargar = lista.aleatorio && indice == null;
-  player.loadPlaylist({ listType: "playlist", list: id, index: indice || 0 });
+  const ids = idsDeVideos(lista.youtube_lista);
+  if (ids){
+    // Lista armada con IDs de video separados por coma: se revuelve aquí, una vez por lista
+    if (!ordenes[lista.id] || (lista.aleatorio && indice == null)){
+      ordenes[lista.id] = lista.aleatorio ? barajar(ids) : ids;
+    }
+    barajarAlCargar = false;
+    player.loadPlaylist(ordenes[lista.id], (indice || 0) % ordenes[lista.id].length);
+  } else {
+    const id = idDeLista(lista.youtube_lista);
+    barajarAlCargar = lista.aleatorio && indice == null;
+    player.loadPlaylist({ listType: "playlist", list: id, index: indice || 0 });
+  }
   revisarQueCargo(lista);
-  if (lista.aleatorio && indice != null) setTimeout(() => { try{ player.setShuffle(true); }catch(e){} }, 1500);
+  if (!ids && lista.aleatorio && indice != null) setTimeout(() => { try{ player.setShuffle(true); }catch(e){} }, 1500);
 }
 // Si en 12 segundos la lista no arrancó, avisar en el celular (pasa con algunos Mix de YouTube)
 function revisarQueCargo(lista){
@@ -370,6 +407,17 @@ function revisarQueCargo(lista){
     ultimoReporte = "";
     await sb.from("amb_estado").update({ ahora_titulo: msg, ahora_video_id: null, ahora_es_pedida: false }).eq("id", 1);
   }, 12000);
+}
+const ordenes = {};   // orden revuelto de cada lista armada con IDs
+function idsDeVideos(txt){
+  const partes = String(txt || "").split(/[\s,]+/).filter(Boolean);
+  if (partes.length < 2 || !partes.every(x => /^[A-Za-z0-9_-]{11}$/.test(x))) return null;
+  return partes;
+}
+function barajar(a){
+  const b = a.slice();
+  for (let i = b.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  return b;
 }
 function idDeLista(txt){
   const m = String(txt).match(/[?&]list=([A-Za-z0-9_-]+)/);
@@ -434,6 +482,12 @@ async function vigilarFin(){
   if (!dur || dur < 30 || dur - t > ANTES_DE_TERMINAR) return;
   if (vid && vid === yaCortado) return;
   yaCortado = vid;
+  if (repetirUna){
+    repetirUna = false;
+    sb.from("amb_estado").update({ repetir_una: false }).eq("id", 1);
+    await fundirSalida(); player.seekTo(0, true); yaCortado = ""; fundirEntrada();
+    return;
+  }
   // Pedida que termina: fundido y sigue la otra pedida o regresa a la lista
   if (modo === "pedida"){ await fundirSalida(); await terminarPedida(); return; }
   // Lista: primero las pedidas, luego cambio de horario, si no la siguiente de la lista
@@ -481,6 +535,18 @@ async function ejecutar(c){
         await fundirSalida(); player.nextVideo(); fundirEntrada();
       }
       break;
+    case "saltar_a":
+      if (modo === "lista" && typeof d.i === "number"){ await fundirSalida(); player.playVideoAt(d.i); fundirEntrada(); }
+      break;
+    case "omitir": {
+      if (!d.v) break;
+      omitidos.add(d.v); guardarOmitidos(); ultimoReporte = ""; reportarAhora();
+      const actual = (player.getVideoData() || {}).video_id;
+      if (modo === "lista" && actual === d.v){ await fundirSalida(); player.nextVideo(); fundirEntrada(); }
+      break;
+    }
+    case "restaurar_omitidos": omitidos = new Set(); guardarOmitidos(); ultimoReporte = ""; reportarAhora(); break;
+    case "repetir": repetirUna = d.si !== false; break;
     case "anterior":
       if (modo === "lista"){ await fundirSalida(); player.previousVideo(); fundirEntrada(); }
       else player.seekTo(0, true);
