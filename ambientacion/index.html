@@ -55,7 +55,7 @@
   /* Ahora suena */
   .ahora{display:flex;gap:12px;align-items:center;margin-top:16px}
   .ahora img{width:96px;height:54px;border-radius:8px;object-fit:cover;background:#111;flex:0 0 auto}
-  .ahora .tit{font-weight:650;font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ahora .tit{font-weight:700;font-size:18px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .tag{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);border:1px solid var(--gold);border-radius:999px;padding:2px 8px;display:inline-block;margin-top:5px}
   .mandos{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10px;margin-top:14px}
   .mandos button{padding:16px 0;font-size:22px}
@@ -75,6 +75,10 @@
   /* Listas */
   .item.actual{border-color:var(--gold);background:var(--gold-soft);box-shadow:0 0 0 3px var(--gold-soft)}
   .item.ya{opacity:.5}
+  #sigue .item{align-items:flex-start}
+  #sigue .item .nom{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
+  #sigue .acciones{display:flex;gap:8px;margin-top:8px}
+  #sigue .item.actual .nom{font-size:17px;-webkit-line-clamp:3}
   .marca{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:700;margin-bottom:3px}
   .item{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line-soft);border-radius:14px;margin-top:8px;background:#0a0a0c}
   .item .cuerpo{flex:1;min-width:0}
@@ -129,6 +133,7 @@
     <div class="ahora">
       <img id="miniatura" alt="" />
       <div style="min-width:0">
+        <div class="marca">▶ Sonando ahora</div>
         <div class="tit" id="ahoraTitulo">—</div>
         <span class="tag" id="ahoraTag" style="display:none">Pedida</span>
       </div>
@@ -397,7 +402,7 @@ function pintarSigue(){
   const b = $("btnRepetir");
   b.classList.toggle("lleno", !!estado.repetir_una);
   b.textContent = estado.repetir_una ? "🔁 Se va a repetir (toca para cancelar)" : "🔁 Repetir esta canción al terminar";
-  const firma = JSON.stringify(c);
+  const firma = JSON.stringify(c) + "|" + (estado.ahora_video_id || "") + "|" + (estado.ahora_titulo || "");
   if (firma === firmaSigue) return;
   firmaSigue = firma;
   if (!c || !c.siguientes || !c.siguientes.length){ $("sigue").innerHTML = '<div class="vacio">Cuando suene una lista, aquí ves cuál va sonando y las que siguen.</div>'; return; }
@@ -405,21 +410,23 @@ function pintarSigue(){
   const ya = (c.anteriores || []).map(x => `
     <div class="item ya">
       ${mini(x.v)}
-      <div class="cuerpo"><div class="nom" data-v="${x.v}">${esc(titulos[x.v] || "…")}</div></div>
-      <button class="chico" onclick="orden('saltar_a',{i:${x.i}});toast('Poniendo esa otra vez')">Otra vez</button>
+      <div class="cuerpo"><div class="nom" data-v="${x.v}">${esc(titulos[x.v] || "…")}</div>
+        <div class="acciones"><button class="chico" onclick="orden('saltar_a',{i:${x.i}});toast('Poniendo esa otra vez')">Otra vez</button></div></div>
     </div>`).join("");
-  const a = c.actual;
+  const a = c.actual || (estado.ahora_video_id ? { v: estado.ahora_video_id, sonando: !estado.ahora_es_pedida } : null);
+  if (a && estado.ahora_video_id === a.v && estado.ahora_titulo && !titulos[a.v]) titulos[a.v] = estado.ahora_titulo;
   const ahora = a ? `
     <div class="item actual" id="sigueActual">
       ${mini(a.v)}
       <div class="cuerpo"><div class="marca">${a.sonando ? "▶ Sonando ahora" : "⏸ Aquí va la lista (suena una pedida)"}</div><div class="nom" data-v="${a.v}">${esc(titulos[a.v] || "…")}</div></div>
     </div>` : "";
-  $("sigue").innerHTML = ya + ahora + c.siguientes.slice(0, 15).map((x, n) => `
+  const vieja = c.siguientes && !("actual" in c) ? '<div class="vacio" style="color:var(--gold)">⚠ La pantalla de la compu tiene la versión anterior. Apriétale F5 en la compu y toca "empezar" para ver todo.</div>' : "";
+  $("sigue").innerHTML = vieja + ya + ahora + c.siguientes.slice(0, 15).map((x, n) => `
     <div class="item">
       ${mini(x.v)}
-      <div class="cuerpo"><div class="nom" data-v="${x.v}">${n+1}. ${esc(titulos[x.v] || "…")}</div></div>
-      <button class="chico oro" onclick="orden('saltar_a',{i:${x.i}});toast('Poniendo esa')">Poner</button>
-      <button class="chico peligro" onclick="orden('omitir',{v:'${x.v}'});toast('Brincada, ya no sale')">Brincar</button>
+      <div class="cuerpo"><div class="nom" data-v="${x.v}">${n+1}. ${esc(titulos[x.v] || "…")}</div>
+        <div class="acciones"><button class="chico oro" onclick="orden('saltar_a',{i:${x.i}});toast('Poniendo esa')">Poner</button>
+        <button class="chico peligro" onclick="orden('omitir',{v:'${x.v}'});toast('Brincada, ya no sale')">Brincar</button></div></div>
     </div>`).join("") + (c.brincadas ? `<button class="chico" style="margin-top:10px" onclick="orden('restaurar_omitidos');toast('Regresé las brincadas')">Regresar las ${c.brincadas} brincadas</button>` : "");
   [...(c.anteriores || []), ...(a ? [a] : []), ...c.siguientes.slice(0, 15)].forEach(async x => {
     if (titulos[x.v]) return;
