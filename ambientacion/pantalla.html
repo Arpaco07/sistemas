@@ -40,8 +40,12 @@
   #promo img{display:block;width:100%;height:auto}
   #promo.completa{inset:0;width:100vw !important;height:100vh;max-height:none !important;border-radius:0;box-shadow:none;transform:none;
     display:flex;align-items:center;justify-content:center;z-index:12}
-  #promo.completa img{width:100%;height:100%;max-width:none;object-fit:contain}
-  #promo.completa.llena img{object-fit:cover}
+  #promo.completa img,#promo.completa video{width:100%;height:100%;max-width:none;object-fit:contain}
+  #promo.completa.llena img,#promo.completa.llena video{object-fit:cover}
+  #promo video{display:none;width:100%;height:auto;position:relative}
+  #promo.esvideo img{display:none}
+  #promo.esvideo video{display:block}
+  #promo.esvideo .fondo{display:none !important}
   #promo .fondo{display:none}
   #promo.completa .fondo{display:block;position:absolute;inset:-40px;background-size:cover;background-position:center;
     filter:blur(40px) brightness(.45)}
@@ -83,7 +87,7 @@
     <div>Desde el celular abre <b>sistemas.lospares.com/ambientacion</b> y agrega una en la pestaña <b>Música</b>.</div>
   </div>
   <img id="logo" alt="" />
-  <div id="promo"><div class="fondo"></div><img alt="" /></div>
+  <div id="promo"><div class="fondo"></div><img alt="" /><video muted playsinline preload="auto"></video></div>
 </div>
 
 <div id="inicio">
@@ -246,12 +250,28 @@ function posPromo(){
   return pos;
 }
 
+const esVideo = u => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u || "");
 async function mostrarPromo(promo){
   if (!promo) return;
-  const caja = $("promo"), img = caja.querySelector("img");
-  await new Promise(res => { img.onload = res; img.onerror = res; img.src = promo.imagen_url; });
+  const caja = $("promo"), vid = caja.querySelector("video");
+  let img = caja.querySelector("img");
+  const video = esVideo(promo.imagen_url);
+  if (video){
+    // Video de promo: sale completo, sin sonido, y la música sigue
+    const ok = await new Promise(res => {
+      vid.onloadeddata = () => res(true); vid.onerror = () => res(false);
+      vid.src = promo.imagen_url; vid.load();
+      setTimeout(() => res(vid.readyState >= 2), 15000);
+    });
+    if (!ok) return;
+    img = { naturalWidth: vid.videoWidth, naturalHeight: vid.videoHeight };
+  } else {
+    vid.pause(); vid.removeAttribute("src");
+    await new Promise(res => { img.onload = res; img.onerror = res; img.src = promo.imagen_url; });
+  }
   const tam = estado.promo_tamano || "completa";
   caja.className = "";
+  if (video) caja.classList.add("esvideo");
   caja.style.width = "";
   caja.style.maxHeight = "";
   if (tam === "completa"){
@@ -272,11 +292,22 @@ async function mostrarPromo(promo){
   promoMostrando = true;
   requestAnimationFrame(() => caja.classList.add("ver"));
   clearTimeout(promoOcultar);
-  promoOcultar = setTimeout(ocultarPromo, (estado.promo_dura_seg || 15) * 1000);
+  if (video){
+    vid.currentTime = 0; vid.muted = true;
+    vid.play().catch(() => {});
+    vid.onended = ocultarPromo;
+    // por si el video no avisa que terminó: su duración + 2 s (máximo 3 minutos)
+    const dur = isFinite(vid.duration) ? vid.duration : (estado.promo_dura_seg || 15);
+    promoOcultar = setTimeout(ocultarPromo, Math.min(180, dur + 2) * 1000);
+  } else {
+    promoOcultar = setTimeout(ocultarPromo, (estado.promo_dura_seg || 15) * 1000);
+  }
 }
 function ocultarPromo(){
   $("promo").classList.remove("ver");
   promoMostrando = false;
+  const vid = $("promo").querySelector("video");
+  setTimeout(() => { if (!promoMostrando) vid.pause(); }, 900);
 }
 function siguientePromo(){
   if (estado.promo_visible === false || !promos.length || promoMostrando || especialSonando) return;
