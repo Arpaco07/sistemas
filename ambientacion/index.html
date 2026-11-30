@@ -349,13 +349,16 @@ function pausa(){
 
 // ---------- Pedidas ----------
 async function pedir(ya){
-  const vid = idDeVideo($("linkPedida").value);
+  let vid = idDeVideo($("linkPedida").value);
+  // Un Mix de una canción (list=RD + id del video) trae esa canción primero: se pide esa canción
+  const mix = !vid && (idDeLista($("linkPedida").value) || "").match(/^RD([A-Za-z0-9_-]{11})$/);
+  if (mix) vid = mix[1];
   if (!vid){
     // Si pegaron el link de una lista o Mix, se guarda como lista y se pone
     const lista = idDeLista($("linkPedida").value);
     if (!lista) return toast("Ese link no parece de YouTube", true);
     const nombre = (lista.startsWith("RD") ? "Mix de YouTube " : "Lista ") + new Date().toLocaleDateString("es-MX", { day:"numeric", month:"short" });
-    const { data, error } = await sb.from("amb_lista").insert({ nombre, youtube_lista: lista, aleatorio: true, orden: listas.length }).select().single();
+    const { data, error } = await sb.from("amb_lista").insert({ nombre, youtube_lista: lista, aleatorio: !lista.startsWith("RD"), orden: listas.length }).select().single();
     if (error) return fallo(error);
     $("linkPedida").value = "";
     await ponerLista(data.id);
