@@ -834,7 +834,7 @@ async function leerBascula(file){
   if(!file) return;
   const h=abrirHoja(`<h3>Leyendo la báscula…</h3><div class="spin"></div><p class="mut" style="text-align:center">La IA está sacando tus datos de la captura</p>`);
   try{
-    const img=await reducirAncho(file,1080,9000,0.85);
+    const img=await reducirAncho(file,720,6000,0.8);
     const { bascula } = await llamarIA({ accion:"bascula", imagen:img.split(",")[1], mime:"image/jpeg" });
     cerrarHoja(h);
     if(bascula.es_bascula===false) toast("No parece una captura de báscula; revisa los datos",4000);

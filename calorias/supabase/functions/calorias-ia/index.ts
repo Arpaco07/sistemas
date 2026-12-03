@@ -100,37 +100,49 @@ async function gemini(parts: unknown[], schema: unknown) {
     const vistos = Object.keys(Deno.env.toObject()).filter((k) => /gemini|api|key|google/i.test(k) && !k.startsWith("SUPABASE_"));
     throw new Error(`Falta el secreto GEMINI_API_KEY en Supabase. Secretos que veo: ${vistos.length ? vistos.join(", ") : "ninguno"}`);
   }
-  // Si un modelo está saturado o no existe, intenta con el siguiente
-  const modelos = [...new Set([MODELO, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
+  // Si un modelo está saturado, tarda demasiado o no existe, intenta con el siguiente.
+  // Límite total ~120 s porque Supabase corta la función a los 150 s.
+  const modelos = [...new Set([MODELO, "gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"])];
+  const inicio = Date.now();
   let ultimoError = "";
   for (const m of modelos) {
+    let pensar = true; // pensamiento bajo = más rápido
     for (let intento = 0; intento < 2; intento++) {
-      const r = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
-        {
+      const resta = 120000 - (Date.now() - inicio);
+      if (resta < 8000) throw new Error("La IA tardó demasiado, intenta otra vez. " + ultimoError);
+      const generationConfig: Record<string, unknown> = { temperature: 0.2, responseMimeType: "application/json", responseSchema: schema };
+      if (pensar) generationConfig.thinkingConfig = m.startsWith("gemini-2") ? { thinkingBudget: 0 } : { thinkingLevel: "low" };
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), Math.min(45000, resta - 3000));
+      let r: Response;
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
           method: "POST",
+          signal: ctrl.signal,
           headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: GUIA }] },
-            contents: [{ role: "user", parts }],
-            generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema: schema },
-          }),
-        },
-      );
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: GUIA }] }, contents: [{ role: "user", parts }], generationConfig }),
+        });
+      } catch (_e) {
+        clearTimeout(t);
+        ultimoError = `${m} tardó demasiado`;
+        break; // siguiente modelo
+      }
+      clearTimeout(t);
       const data = await r.json().catch(() => ({}));
       if (r.ok) {
-        const texto = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+        const texto = data?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || "";
         if (texto) return JSON.parse(texto);
         ultimoError = "La IA no regresó respuesta";
         break;
       }
       ultimoError = data?.error?.message || `Gemini respondió ${r.status}`;
+      if (r.status === 400 && /think/i.test(ultimoError) && pensar) { pensar = false; intento--; continue; } // ese modelo no acepta el ajuste
       if (r.status === 503 || r.status === 429 || r.status === 500) {
         if (intento === 0) { await new Promise((res) => setTimeout(res, 1500)); continue; }
-        break; // siguiente modelo
+        break;
       }
-      if (r.status === 404 || r.status === 400 && /model/i.test(ultimoError)) break; // modelo no disponible: siguiente
-      throw new Error(ultimoError); // llave inválida u otro error: no tiene caso seguir
+      if (r.status === 404 || (r.status === 400 && /model/i.test(ultimoError))) break;
+      throw new Error(ultimoError);
     }
   }
   throw new Error("La IA está muy ocupada, intenta en un minuto. (" + ultimoError + ")");
