@@ -102,7 +102,7 @@ async function gemini(parts: unknown[], schema: unknown) {
   }
   // Si un modelo está saturado, tarda demasiado o no existe, intenta con el siguiente.
   // Límite total ~120 s porque Supabase corta la función a los 150 s.
-  const modelos = [...new Set([MODELO, "gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"])];
+  const modelos = [...new Set([Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash", "gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"])];
   const inicio = Date.now();
   let ultimoError = "";
   for (const m of modelos) {
@@ -113,7 +113,8 @@ async function gemini(parts: unknown[], schema: unknown) {
       const generationConfig: Record<string, unknown> = { temperature: 0.2, responseMimeType: "application/json", responseSchema: schema };
       if (pensar) generationConfig.thinkingConfig = m.startsWith("gemini-2") ? { thinkingBudget: 0 } : { thinkingLevel: "low" };
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), Math.min(45000, resta - 3000));
+      const t = setTimeout(() => ctrl.abort(), Math.min(30000, resta - 3000));
+      const t0 = Date.now();
       let r: Response;
       try {
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
@@ -125,17 +126,19 @@ async function gemini(parts: unknown[], schema: unknown) {
       } catch (_e) {
         clearTimeout(t);
         ultimoError = `${m} tardó demasiado`;
+        console.log(`timeout ${m}`);
         break; // siguiente modelo
       }
       clearTimeout(t);
       const data = await r.json().catch(() => ({}));
       if (r.ok) {
         const texto = data?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || "";
-        if (texto) return JSON.parse(texto);
+        if (texto) { console.log(`ok ${m} ${Date.now() - t0}ms`); return JSON.parse(texto); }
         ultimoError = "La IA no regresó respuesta";
         break;
       }
       ultimoError = data?.error?.message || `Gemini respondió ${r.status}`;
+      console.log(`error ${m} ${r.status} ${ultimoError.slice(0, 120)}`);
       if (r.status === 400 && /think/i.test(ultimoError) && pensar) { pensar = false; intento--; continue; } // ese modelo no acepta el ajuste
       if (r.status === 503 || r.status === 429 || r.status === 500) {
         if (intento === 0) { await new Promise((res) => setTimeout(res, 1500)); continue; }

@@ -557,16 +557,17 @@ async function llamarIA(body){
 async function procesarFoto(file){
   if(!file) return;
   cerrarTodas();
-  const h=abrirHoja(`<h3>Analizando…</h3><div id="pv"></div><div class="spin"></div><p class="mut" style="text-align:center">La IA está revisando tu plato</p>`);
+  const h=abrirHoja(`<h3>Analizando…</h3><div id="pv"></div><div class="spin"></div><p class="mut" id="pvMsg" style="text-align:center">La IA está revisando tu plato. Tarda de 10 a 30 segundos, no cierres.</p>`);
+  const tm=setTimeout(()=>{ const m=h.querySelector("#pvMsg"); if(m) m.textContent="Sigue trabajando… a veces tarda un poco más cuando Google está ocupado."; },25000);
   try{
     const grande=await reducir(file,1024,0.82);
     const mini=await reducir(file,360,0.7);
     h.querySelector("#pv").innerHTML=`<img class="photo" src="${mini}" alt="">`;
     const { platillo } = await llamarIA({ accion:"foto", imagen:grande.split(",")[1], mime:"image/jpeg", nota:NOTA_FOTO });
-    cerrarHoja(h);
+    clearTimeout(tm); cerrarHoja(h);
     if(platillo.es_comida===false) toast("La foto no parece comida; revisa los datos",4000);
     abrirPlatillo({...normalizar(platillo), foto:mini, nota:NOTA_FOTO||null, fecha:FECHA, tipo:tipoPorHora()},{nuevo:true});
-  }catch(e){ cerrarHoja(h); toast("No se pudo analizar: "+e.message,5000); }
+  }catch(e){ clearTimeout(tm); cerrarHoja(h); toast("No se pudo analizar: "+e.message,5000); }
 }
 
 function hojaTexto(){
@@ -887,7 +888,7 @@ function reducirAncho(file,maxW,maxH,calidad){
 
 async function leerBascula(file){
   if(!file) return;
-  const h=abrirHoja(`<h3>Leyendo la báscula…</h3><div class="spin"></div><p class="mut" style="text-align:center">La IA está sacando tus datos de la captura</p>`);
+  const h=abrirHoja(`<h3>Leyendo la báscula…</h3><div class="spin"></div><p class="mut" style="text-align:center">La IA está sacando tus datos de la captura. Tarda de 10 a 30 segundos, no cierres.</p>`);
   try{
     const img=await reducirAncho(file,720,6000,0.8);
     const { bascula } = await llamarIA({ accion:"bascula", imagen:img.split(",")[1], mime:"image/jpeg" });
