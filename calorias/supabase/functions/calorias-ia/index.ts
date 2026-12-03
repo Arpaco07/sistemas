@@ -61,8 +61,10 @@ Redondea a 1 decimal. Todo en español de México.`;
 // Busca la llave tolerando espacios o minúsculas en el nombre del secreto
 function llave(): string | null {
   const env = Deno.env.toObject();
+  const NOMBRES = ["GEMINI_API_KEY", "CALORIAS"];
   for (const [k, v] of Object.entries(env)) {
-    if (k.trim().toUpperCase().replace(/[\s-]+/g, "_") === "GEMINI_API_KEY" && v && v.trim()) return v.trim();
+    const n = k.trim().toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[\s-]+/g, "_");
+    if (NOMBRES.includes(n) && v && v.trim()) return v.trim();
   }
   return null;
 }
