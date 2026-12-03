@@ -286,7 +286,7 @@ function inicial(n){ return (n||"?").trim().charAt(0).toUpperCase(); }
 
 /* ---------- metas ---------- */
 function metas(p){
-  const w=+p.peso_kg||70, h=+p.estatura_cm||170, a=+p.edad||35;
+  const w=+p.peso_kg||70, a=+p.edad||35; let h=+p.estatura_cm||170; if(h<3) h=h*100; // si la pusieron en metros
   const bmr = 10*w + 6.25*h - 5*a + (p.sexo==="m" ? -161 : 5);
   const tdee = bmr*(+p.actividad||1.375);
   let kcal = p.objetivo==="bajar" ? tdee - Math.min(500, tdee*0.2) : p.objetivo==="subir" ? tdee*1.1 : tdee;
@@ -392,7 +392,7 @@ function editarPerfil(p){
     <div class="grid2">
       <label class="field"><span>Sexo</span><select id="eSex"><option value="h">Hombre</option><option value="m">Mujer</option></select></label>
       <label class="field"><span>Edad</span><input id="eEdad" type="number" inputmode="numeric" value="${p.edad}"></label>
-      <label class="field"><span>Estatura (cm)</span><input id="eEst" type="number" inputmode="decimal" value="${p.estatura_cm}"></label>
+      <label class="field"><span>Estatura (cm)</span><input id="eEst" type="number" inputmode="decimal" placeholder="168" value="${p.estatura_cm}"></label>
       <label class="field"><span>Peso (kg)</span><input id="ePeso" type="number" inputmode="decimal" step="0.1" value="${p.peso_kg}"></label>
     </div>
     <label class="field"><span>Actividad</span><select id="eAct">${ACT.map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label>
@@ -412,7 +412,7 @@ function editarPerfil(p){
   `);
   h.querySelector("#eSex").value=p.sexo; h.querySelector("#eAct").value=String(p.actividad); h.querySelector("#eObj").value=p.objetivo;
   const leer=()=>({nombre:h.querySelector("#eNom").value.trim(),sexo:h.querySelector("#eSex").value,edad:+h.querySelector("#eEdad").value||35,
-    estatura_cm:+h.querySelector("#eEst").value||170,peso_kg:+h.querySelector("#ePeso").value||70,actividad:+h.querySelector("#eAct").value,
+    estatura_cm:(v=>v>0&&v<3?Math.round(v*100):v||170)(+h.querySelector("#eEst").value),peso_kg:+h.querySelector("#ePeso").value||70,actividad:+h.querySelector("#eAct").value,
     objetivo:h.querySelector("#eObj").value,color,
     meta_kcal:+h.querySelector("#mKcal").value||null,meta_prot:+h.querySelector("#mProt").value||null,
     meta_carb:+h.querySelector("#mCarb").value||null,meta_grasa:+h.querySelector("#mGrasa").value||null});
@@ -806,7 +806,7 @@ function estadoDato(k,v,reg){
   const imcCls=x=> x<18.5?["Bajo","bajo"]: x<25?["Saludable","ok"]: x<30?["Sobrepeso","alto"]:["Obesidad","muy"];
   switch(k){
     case "imc": return imcCls(v);
-    case "peso_kg": { const h=(+P.estatura_cm||170)/100; return imcCls(v/(h*h)); }
+    case "peso_kg": { let h=(+P.estatura_cm||170); if(h>3) h=h/100; return imcCls(v/(h*h)); }
     case "grasa_pct": {
       // rangos tipo Gallagher por sexo y edad: [mínimo sano, máximo sano, máximo sobrepeso]
       const r = m ? (e<40?[21,33,39]:e<60?[23,34,40]:[24,36,42]) : (e<40?[8,20,25]:e<60?[11,22,28]:[13,25,30]);
