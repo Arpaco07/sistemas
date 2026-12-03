@@ -75,27 +75,40 @@ async function gemini(parts: unknown[], schema: unknown) {
     const vistos = Object.keys(Deno.env.toObject()).filter((k) => /gemini|api|key|google/i.test(k) && !k.startsWith("SUPABASE_"));
     throw new Error(`Falta el secreto GEMINI_API_KEY en Supabase. Secretos que veo: ${vistos.length ? vistos.join(", ") : "ninguno"}`);
   }
-  const r = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: GUIA }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: "application/json",
-          responseSchema: schema,
+  // Si un modelo está saturado o no existe, intenta con el siguiente
+  const modelos = [...new Set([MODELO, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
+  let ultimoError = "";
+  for (const m of modelos) {
+    for (let intento = 0; intento < 2; intento++) {
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: GUIA }] },
+            contents: [{ role: "user", parts }],
+            generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema: schema },
+          }),
         },
-      }),
-    },
-  );
-  const data = await r.json();
-  if (!r.ok) throw new Error(data?.error?.message || `Gemini respondió ${r.status}`);
-  const texto = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
-  if (!texto) throw new Error("La IA no regresó respuesta, intenta otra vez");
-  return JSON.parse(texto);
+      );
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const texto = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+        if (texto) return JSON.parse(texto);
+        ultimoError = "La IA no regresó respuesta";
+        break;
+      }
+      ultimoError = data?.error?.message || `Gemini respondió ${r.status}`;
+      if (r.status === 503 || r.status === 429 || r.status === 500) {
+        if (intento === 0) { await new Promise((res) => setTimeout(res, 1500)); continue; }
+        break; // siguiente modelo
+      }
+      if (r.status === 404 || r.status === 400 && /model/i.test(ultimoError)) break; // modelo no disponible: siguiente
+      throw new Error(ultimoError); // llave inválida u otro error: no tiene caso seguir
+    }
+  }
+  throw new Error("La IA está muy ocupada, intenta en un minuto. (" + ultimoError + ")");
 }
 
 function json(obj: unknown, status = 200) {
