@@ -198,17 +198,28 @@
   <div class="wrap hidden" id="tPeso" style="padding-top:4px">
     <div class="card">
       <h2>Registrar peso</h2>
+      <button class="btn" id="bBascula">📷 Leer captura de la báscula</button>
+      <div class="small mut" style="margin:8px 2px 12px">La IA lee peso, grasa, músculo y demás. Lo ideal: al despertar, en ayunas, después de ir al baño y antes de hacer ejercicio.</div>
+      <div class="small mut" style="margin:0 2px 6px">O a mano:</div>
       <div class="row">
         <input id="pFecha" type="date" style="padding:12px;border:1px solid var(--line);border-radius:12px;flex:1;min-width:0">
         <input id="pKg" type="number" inputmode="decimal" step="0.1" placeholder="kg" style="padding:12px;border:1px solid var(--line);border-radius:12px;width:100px">
       </div>
-      <button class="btn" id="bGuardarPeso" style="margin-top:10px">Guardar peso</button>
+      <button class="btn sec" id="bGuardarPeso" style="margin-top:10px">Guardar peso</button>
     </div>
     <div class="card">
       <div class="grid3" style="margin-bottom:10px">
-        <div class="stat"><b id="wAct">–</b><small>actual</small></div>
+        <div class="stat"><b id="wAct">–</b><small>peso actual</small></div>
         <div class="stat"><b id="wCambio">–</b><small>cambio</small></div>
         <div class="stat"><b id="wSem">–</b><small>kg / semana</small></div>
+      </div>
+      <div class="grid3 hidden" id="wComp" style="margin-bottom:12px">
+        <div class="stat"><b id="wGrasa">–</b><small>% grasa</small></div>
+        <div class="stat"><b id="wMusc">–</b><small>masa magra kg</small></div>
+        <div class="stat"><b id="wVisc">–</b><small>grasa visceral</small></div>
+      </div>
+      <div class="seg hidden" id="segPeso">
+        <button data-c="peso_kg" class="on">Peso</button><button data-c="grasa_pct">% Grasa</button><button data-c="masa_magra_kg">Masa magra</button><button data-c="grasa_visceral">Visceral</button>
       </div>
       <div id="chartPeso"></div>
     </div>
@@ -234,6 +245,7 @@
 
 <input type="file" id="fCamara" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="fGaleria" accept="image/*" class="hidden">
+<input type="file" id="fBascula" accept="image/*" class="hidden">
 <div id="sheets"></div>
 
 <script>
@@ -703,16 +715,17 @@ function grafBarras(vals,etqs,meta,color){
   s+=`<text x="${W-2}" y="${y(meta)-4}" font-size="10" fill="var(--tx)" text-anchor="end">meta ${meta}</text></svg>`;
   return s;
 }
-function grafLinea(pts){
+function grafLinea(todos,campo="peso_kg"){
   const W=340,H=180,pl=38,pb=22,pt=12;
-  if(pts.length<2) return `<div class="empty small">Registra al menos 2 pesos para ver la gráfica.</div>`;
-  const ys=pts.map(p=>+p.peso_kg), mn=Math.min(...ys)-0.5, mx=Math.max(...ys)+0.5;
+  const pts=todos.filter(p=>p[campo]!=null && p[campo]!=="");
+  if(pts.length<2) return `<div class="empty small">Se necesitan al menos 2 registros con este dato para ver la gráfica.</div>`;
+  const ys=pts.map(p=>+p[campo]), pad=Math.max(0.5,(Math.max(...ys)-Math.min(...ys))*0.15), mn=Math.min(...ys)-pad, mx=Math.max(...ys)+pad;
   const t0=new Date(pts[0].fecha).getTime(), t1=new Date(pts[pts.length-1].fecha).getTime()||t0+1;
   const X=p=>pl+(W-pl-8)*((new Date(p.fecha).getTime()-t0)/Math.max(1,t1-t0)), Y=v=>pt+(H-pt-pb)*(1-(v-mn)/(mx-mn));
   let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
   [mn,(mn+mx)/2,mx].forEach(v=>{ s+=`<text x="${pl-6}" y="${Y(v)+4}" font-size="10" fill="#999" text-anchor="end">${r1(v)}</text><line x1="${pl}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eee"/>`; });
-  s+=`<polyline fill="none" stroke="var(--pri)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(p=>`${X(p).toFixed(1)},${Y(+p.peso_kg).toFixed(1)}`).join(" ")}"/>`;
-  pts.forEach(p=>{ s+=`<circle cx="${X(p)}" cy="${Y(+p.peso_kg)}" r="3.5" fill="#fff" stroke="var(--pri)" stroke-width="2"/>`; });
+  s+=`<polyline fill="none" stroke="var(--pri)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(p=>`${X(p).toFixed(1)},${Y(+p[campo]).toFixed(1)}`).join(" ")}"/>`;
+  pts.forEach(p=>{ s+=`<circle cx="${X(p)}" cy="${Y(+p[campo])}" r="3.5" fill="#fff" stroke="var(--pri)" stroke-width="2"/>`; });
   const f=iso=>{ const [y,m,d]=iso.split("-"); return `${+d}/${+m}`; };
   s+=`<text x="${pl}" y="${H-6}" font-size="10" fill="#999">${f(pts[0].fecha)}</text><text x="${W-4}" y="${H-6}" font-size="10" fill="#999" text-anchor="end">${f(pts[pts.length-1].fecha)}</text></svg>`;
   return s;
@@ -744,38 +757,119 @@ async function cargarHistorial(){
 }
 
 /* ---------- PESO ---------- */
+const CAMPOS_BASCULA=[
+  ["peso_kg","Peso","kg"],["imc","IMC",""],["grasa_pct","Grasa","%"],["grasa_kg","Grasa","kg"],
+  ["masa_magra_kg","Masa magra (sin grasa)","kg"],["musculo_kg","Músculo","kg"],["musculo_esq_kg","Músculo esquelético","kg"],
+  ["agua_pct","Agua","%"],["grasa_visceral","Grasa visceral",""],["hueso_kg","Hueso","kg"],["proteina_pct","Proteína","%"],
+  ["metabolismo_kcal","Metabolismo basal","kcal"],["edad_metabolica","Edad metabólica","años"]];
+let PESOS=[], CAMPO_GRAF="peso_kg";
+document.querySelectorAll("#segPeso button").forEach(b=>b.onclick=()=>{ CAMPO_GRAF=b.dataset.c;
+  document.querySelectorAll("#segPeso button").forEach(x=>x.classList.toggle("on",x===b)); $("#chartPeso").innerHTML=grafLinea(PESOS.slice(-60),CAMPO_GRAF); });
+
+function difTxt(v){ return (v>0?"+":"")+r1(v); }
 async function cargarPesos(){
   $("#pFecha").value=hoyISO(); $("#pFecha").max=hoyISO();
   const { data, error } = await sb.from("pesos").select("*").eq("perfil_id",P.id).order("fecha");
   if(error) return toast("Error: "+error.message);
-  const pts=data||[];
+  const pts=PESOS=data||[];
   $("#pKg").value = pts.length ? pts[pts.length-1].peso_kg : (P.peso_kg||"");
   if(pts.length){
     const a=+pts[pts.length-1].peso_kg, i=+pts[0].peso_kg, dif=a-i;
     const semanas=Math.max(1,(new Date(pts[pts.length-1].fecha)-new Date(pts[0].fecha))/(7*864e5));
-    $("#wAct").textContent=r1(a); $("#wCambio").textContent=(dif>0?"+":"")+r1(dif);
-    $("#wSem").textContent = pts.length>1 ? (dif>0?"+":"")+r1(dif/semanas) : "–";
+    $("#wAct").textContent=r1(a); $("#wCambio").textContent=difTxt(dif);
+    $("#wSem").textContent = pts.length>1 ? difTxt(dif/semanas) : "–";
   } else { $("#wAct").textContent="–"; $("#wCambio").textContent="–"; $("#wSem").textContent="–"; }
-  $("#chartPeso").innerHTML=grafLinea(pts.slice(-60));
+  // composición corporal (si hay datos de báscula)
+  const conG=pts.filter(p=>p.grasa_pct!=null), conM=pts.filter(p=>p.masa_magra_kg!=null), conV=pts.filter(p=>p.grasa_visceral!=null);
+  const hay=conG.length||conM.length||conV.length;
+  $("#wComp").classList.toggle("hidden",!hay); $("#segPeso").classList.toggle("hidden",!hay);
+  const ult=(arr,c)=>arr.length?r1(arr[arr.length-1][c])+(arr.length>1?`<span class="small mut" style="font-weight:400"> ${difTxt(arr[arr.length-1][c]-arr[0][c])}</span>`:""):"–";
+  $("#wGrasa").innerHTML=ult(conG,"grasa_pct"); $("#wMusc").innerHTML=ult(conM,"masa_magra_kg"); $("#wVisc").innerHTML=ult(conV,"grasa_visceral");
+  $("#chartPeso").innerHTML=grafLinea(pts.slice(-60),hay?CAMPO_GRAF:"peso_kg");
   $("#listaPesos").innerHTML = pts.length ? `<h2>Registros</h2>`+[...pts].reverse().slice(0,30).map(p=>`
-    <div class="row"><span class="grow">${fechaBonita(p.fecha)}</span><b>${r1(p.peso_kg)} kg</b>
-    <button data-id="${p.id}" class="mut" style="padding:4px 8px" aria-label="Borrar">✕</button></div>`).join("")
+    <div class="row" data-id="${p.id}"><span class="grow">${fechaBonita(p.fecha)}${p.grasa_pct!=null?`<br><span class="small mut">${r1(p.grasa_pct)} % grasa${p.masa_magra_kg!=null?` · magra ${r1(p.masa_magra_kg)} kg`:""}${p.grasa_visceral!=null?` · visceral ${r1(p.grasa_visceral)}`:""}</span>`:""}</span>
+    <b>${r1(p.peso_kg)} kg</b>
+    <button data-del="${p.id}" class="mut" style="padding:4px 8px" aria-label="Borrar">✕</button></div>`).join("")
     : `<div class="empty">Sin registros de peso.</div>`;
-  document.querySelectorAll("#listaPesos button").forEach(b=>b.onclick=async()=>{
+  document.querySelectorAll("#listaPesos [data-del]").forEach(b=>b.onclick=async(e)=>{
+    e.stopPropagation();
     if(!confirm("¿Borrar este registro?")) return;
-    const { error }=await sb.from("pesos").delete().eq("id",b.dataset.id); if(error) return toast(error.message); cargarPesos(); });
+    const { error }=await sb.from("pesos").delete().eq("id",b.dataset.del); if(error) return toast(error.message); cargarPesos(); });
+  document.querySelectorAll("#listaPesos .row[data-id]").forEach(r=>r.onclick=()=>hojaBascula(PESOS.find(p=>p.id===r.dataset.id),null));
 }
+
+async function actualizarPesoPerfil(){
+  const { data:ult } = await sb.from("pesos").select("peso_kg").eq("perfil_id",P.id).order("fecha",{ascending:false}).limit(1);
+  if(ult?.[0]){ const { data:pp } = await sb.from("perfiles").update({peso_kg:ult[0].peso_kg}).eq("id",P.id).select().single();
+    if(pp){ P=pp; PERFILES=PERFILES.map(x=>x.id===pp.id?pp:x); } }
+}
+
 $("#bGuardarPeso").onclick=async()=>{
   const kg=+$("#pKg").value, fecha=$("#pFecha").value||hoyISO();
   if(!kg||kg<20||kg>350) return toast("Escribe un peso válido");
   const { error } = await sb.from("pesos").upsert({perfil_id:P.id,fecha,peso_kg:kg},{onConflict:"perfil_id,fecha"});
   if(error) return toast("Error: "+error.message);
-  // si es el registro más reciente, actualiza el peso del perfil (las metas se recalculan)
-  const { data:ult } = await sb.from("pesos").select("peso_kg").eq("perfil_id",P.id).order("fecha",{ascending:false}).limit(1);
-  if(ult?.[0]){ const { data:pp } = await sb.from("perfiles").update({peso_kg:ult[0].peso_kg}).eq("id",P.id).select().single();
-    if(pp){ P=pp; PERFILES=PERFILES.map(x=>x.id===pp.id?pp:x); } }
+  await actualizarPesoPerfil();
   toast("Peso guardado ✓"); cargarPesos();
 };
+
+// --- captura de la báscula ---
+$("#bBascula").onclick=()=>{ $("#fBascula").value=""; $("#fBascula").click(); };
+$("#fBascula").onchange=e=>leerBascula(e.target.files[0]);
+
+// reduce por ancho (las capturas de la báscula son muy largas)
+function reducirAncho(file,maxW,maxH,calidad){
+  return new Promise((res,rej)=>{
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{ let {width:w,height:h}=img; const s=Math.min(1,maxW/w,maxH/h); w=Math.round(w*s); h=Math.round(h*s);
+      const cv=document.createElement("canvas"); cv.width=w; cv.height=h; const cx=cv.getContext("2d");
+      cx.fillStyle="#fff"; cx.fillRect(0,0,w,h); cx.drawImage(img,0,0,w,h);
+      URL.revokeObjectURL(url); res(cv.toDataURL("image/jpeg",calidad)); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error("No se pudo leer la imagen")); };
+    img.src=url;
+  });
+}
+
+async function leerBascula(file){
+  if(!file) return;
+  const h=abrirHoja(`<h3>Leyendo la báscula…</h3><div class="spin"></div><p class="mut" style="text-align:center">La IA está sacando tus datos de la captura</p>`);
+  try{
+    const img=await reducirAncho(file,1080,9000,0.85);
+    const { bascula } = await llamarIA({ accion:"bascula", imagen:img.split(",")[1], mime:"image/jpeg" });
+    cerrarHoja(h);
+    if(bascula.es_bascula===false) toast("No parece una captura de báscula; revisa los datos",4000);
+    hojaBascula(bascula,true);
+  }catch(e){ cerrarHoja(h); toast("No se pudo leer: "+e.message,5000); }
+}
+
+// muestra/edita un registro de báscula (nuevo=true si viene de la IA)
+function hojaBascula(d,nuevo){
+  let fecha = (d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha) && d.fecha<=hoyISO()) ? d.fecha : hoyISO();
+  const hora = d.hora ? ` · ${esc(d.hora)}` : "";
+  const h=abrirHoja(`
+    <h3>${nuevo?"Datos de tu báscula":"Registro de "+fechaBonita(d.fecha)}</h3>
+    ${nuevo?`<div class="small mut" style="margin:-6px 0 12px">Revisa que estén bien y guarda. Puedes corregir cualquier dato.${hora}</div>`:""}
+    <label class="field"><span>Fecha</span><input id="bFecha" type="date" value="${fecha}" max="${hoyISO()}" ${nuevo?"":"disabled"}></label>
+    <div class="grid2">${CAMPOS_BASCULA.map(([k,n,u])=>`
+      <div class="mbox"><span>${n}${u?` (${u})`:""}</span><input data-k="${k}" type="number" inputmode="decimal" step="0.1" value="${d[k]??""}"></div>`).join("")}
+    </div>
+    <button class="btn" id="bGuardarB" style="margin-top:14px">Guardar</button>
+    ${!nuevo?`<button class="btn danger" id="bBorrarB" style="margin-top:8px">Borrar registro</button>`:""}`);
+  h.querySelector("#bGuardarB").onclick=async()=>{
+    const reg={perfil_id:P.id, fecha: nuevo ? (h.querySelector("#bFecha").value||hoyISO()) : d.fecha};
+    h.querySelectorAll("[data-k]").forEach(i=>{ reg[i.dataset.k] = i.value==="" ? null : +i.value; });
+    if(!reg.peso_kg||reg.peso_kg<20||reg.peso_kg>350) return toast("El peso no es válido");
+    const b=h.querySelector("#bGuardarB"); b.disabled=true;
+    const { error } = await sb.from("pesos").upsert(reg,{onConflict:"perfil_id,fecha"});
+    b.disabled=false;
+    if(error) return toast("Error: "+error.message);
+    await actualizarPesoPerfil();
+    cerrarHoja(h); toast("Guardado ✓"); cargarPesos();
+  };
+  const bb=h.querySelector("#bBorrarB");
+  if(bb) bb.onclick=async()=>{ if(!confirm("¿Borrar este registro?")) return;
+    const { error }=await sb.from("pesos").delete().eq("id",d.id); if(error) return toast(error.message); cerrarHoja(h); cargarPesos(); };
+}
 
 /* ---------- arranque ---------- */
 document.querySelectorAll("nav.tabs button[data-t]").forEach(b=>b.onclick=()=>tab(b.dataset.t));

@@ -52,6 +52,31 @@ const ESQUEMA_RESPUESTA = {
   required: ["respuesta", "cambia_platillo"],
 };
 
+
+const N = (d: string) => ({ type: "NUMBER", nullable: true, description: d });
+const ESQUEMA_BASCULA = {
+  type: "OBJECT",
+  properties: {
+    es_bascula: { type: "BOOLEAN", description: "false si la imagen no es un reporte de báscula" },
+    fecha: { type: "STRING", nullable: true, description: "Fecha de la medición en formato YYYY-MM-DD, si aparece" },
+    hora: { type: "STRING", nullable: true, description: "Hora de la medición HH:MM, si aparece" },
+    peso_kg: N("Peso en kg"),
+    imc: N("BMI / IMC"),
+    grasa_pct: N("Grasa corporal en %"),
+    grasa_kg: N("Peso de grasa corporal en kg"),
+    masa_magra_kg: N("Peso sin grasa / masa libre de grasa en kg"),
+    musculo_kg: N("Peso muscular / masa muscular en kg"),
+    musculo_esq_kg: N("Masa muscular esquelética en kg"),
+    agua_pct: N("Agua corporal en %"),
+    grasa_visceral: N("Nivel de grasa visceral"),
+    hueso_kg: N("Masa ósea / huesos en kg"),
+    proteina_pct: N("Proteína en %"),
+    metabolismo_kcal: N("Metabolismo basal en kcal"),
+    edad_metabolica: N("Edad metabólica en años"),
+  },
+  required: ["es_bascula", "peso_kg"],
+};
+
 const GUIA = `Eres nutriólogo experto en comida mexicana y en porciones reales de restaurante y de casa.
 Estimas calorías y macronutrientes de forma realista: considera aceite de cocción, mantequilla, tortillas, salsas y guarniciones visibles.
 Usa como referencia de tamaño los platos, cubiertos y vasos de la foto.
@@ -132,6 +157,18 @@ Deno.serve(async (req) => {
         ESQUEMA_PLATILLO,
       );
       return json({ platillo: out });
+    }
+
+    if (accion === "bascula") {
+      if (!body.imagen) return json({ error: "Falta la imagen" }, 400);
+      const out = await gemini(
+        [
+          { text: `Esta es una captura de la app de una báscula de bioimpedancia. Extrae los datos tal como aparecen, sin calcular ni inventar nada. Si un dato no aparece, déjalo en null. Convierte libras a kg si es necesario. No confundas el peso de un componente (kg) con su porcentaje (%).` },
+          { inline_data: { mime_type: body.mime || "image/jpeg", data: body.imagen } },
+        ],
+        ESQUEMA_BASCULA,
+      );
+      return json({ bascula: out });
     }
 
     if (accion === "texto") {
