@@ -792,14 +792,9 @@ async function cargarPesos(){
   pintarTodos(pts);
   $("#listaPesos").innerHTML = pts.length ? `<h2>Registros</h2>`+[...pts].reverse().slice(0,30).map(p=>`
     <div class="row" data-id="${p.id}"><span class="grow">${fechaBonita(p.fecha)}${p.grasa_pct!=null?`<br><span class="small mut">${r1(p.grasa_pct)} % grasa${p.masa_magra_kg!=null?` · magra ${r1(p.masa_magra_kg)} kg`:""}${p.grasa_visceral!=null?` · visceral ${r1(p.grasa_visceral)}`:""}</span>`:""}</span>
-    <b>${r1(p.peso_kg)} kg</b>
-    <button data-del="${p.id}" class="mut" style="padding:4px 8px" aria-label="Borrar">✕</button></div>`).join("")
+    <b>${r1(p.peso_kg)} kg</b><span class="mut" style="padding:0 2px 0 8px">›</span></div>`).join("")
     : `<div class="empty">Sin registros de peso.</div>`;
-  document.querySelectorAll("#listaPesos [data-del]").forEach(b=>b.onclick=async(e)=>{
-    e.stopPropagation();
-    if(!confirm("¿Borrar este registro?")) return;
-    const { error }=await sb.from("pesos").delete().eq("id",b.dataset.del); if(error) return toast(error.message); cargarPesos(); });
-  document.querySelectorAll("#listaPesos .row[data-id]").forEach(r=>r.onclick=()=>hojaBascula(PESOS.find(p=>p.id===r.dataset.id),null));
+  document.querySelectorAll("#listaPesos .row[data-id]").forEach(r=>{ r.style.cursor="pointer"; r.onclick=()=>verRegistro(PESOS.find(p=>p.id===r.dataset.id)); });
 }
 
 
@@ -902,19 +897,36 @@ async function leerBascula(file){
   }catch(e){ cerrarHoja(h); toast("No se pudo leer: "+e.message,5000); }
 }
 
+// Ver un registro guardado (solo lectura). Editar/borrar solo desde "Editar".
+function verRegistro(d){
+  const filas=CAMPOS_BASCULA.filter(([k])=>d[k]!=null).map(([k,n,un])=>{
+    const st=estadoDato(k,d[k],d), col=st?COL_EST[st[1]][1]:"var(--tx)";
+    return `<div class="ing" style="padding:9px 0;align-items:center"><span>${n}${chipEstado(k,d[k],d)}</span><span style="white-space:nowrap"><b style="color:${col}">${r1(d[k])}</b>${un?` <span class="mut small">${un}</span>`:""}</span></div>`;
+  }).join("");
+  const h=abrirHoja(`
+    <h3>${fechaBonita(d.fecha)}</h3>
+    <div class="card" style="margin-bottom:12px">${filas}</div>
+    <button class="btn" id="vReg">← Regresar</button>
+    <button class="btn ghost" id="vEdit" style="margin-top:6px">✏️ Editar o corregir</button>`);
+  h.querySelector("#vReg").onclick=()=>cerrarHoja(h);
+  h.querySelector("#vEdit").onclick=()=>{ cerrarHoja(h); hojaBascula(d,false); };
+}
+
 // muestra/edita un registro de báscula (nuevo=true si viene de la IA)
 function hojaBascula(d,nuevo){
   let fecha = (d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha) && d.fecha<=hoyISO()) ? d.fecha : hoyISO();
   const hora = d.hora ? ` · ${esc(d.hora)}` : "";
   const h=abrirHoja(`
-    <h3>${nuevo?"Datos de tu báscula":"Registro de "+fechaBonita(d.fecha)}</h3>
+    <h3>${nuevo?"Datos de tu báscula":"Editar "+fechaBonita(d.fecha).toLowerCase()}</h3>
     ${nuevo?`<div class="small mut" style="margin:-6px 0 12px">Revisa que estén bien y guarda. Puedes corregir cualquier dato.${hora}</div>`:""}
     <label class="field"><span>Fecha</span><input id="bFecha" type="date" value="${fecha}" max="${hoyISO()}" ${nuevo?"":"disabled"}></label>
     <div class="grid2">${CAMPOS_BASCULA.map(([k,n,u])=>`
       <div class="mbox"><span>${n}${u?` (${u})`:""}</span><input data-k="${k}" type="number" inputmode="decimal" step="0.1" value="${d[k]??""}"></div>`).join("")}
     </div>
-    <button class="btn" id="bGuardarB" style="margin-top:14px">Guardar</button>
-    ${!nuevo?`<button class="btn danger" id="bBorrarB" style="margin-top:8px">Borrar registro</button>`:""}`);
+    <button class="btn" id="bGuardarB" style="margin-top:14px">${nuevo?"Guardar":"Guardar cambios"}</button>
+    <button class="btn sec" id="bCancelB" style="margin-top:8px">Cancelar</button>
+    ${!nuevo?`<button class="btn ghost" id="bBorrarB" style="margin-top:14px;color:var(--bad);font-size:14px">Borrar este registro</button>`:""}`);
+  h.querySelector("#bCancelB").onclick=()=>cerrarHoja(h);
   h.querySelector("#bGuardarB").onclick=async()=>{
     const reg={perfil_id:P.id, fecha: nuevo ? (h.querySelector("#bFecha").value||hoyISO()) : d.fecha};
     h.querySelectorAll("[data-k]").forEach(i=>{ reg[i.dataset.k] = i.value==="" ? null : +i.value; });
@@ -928,7 +940,8 @@ function hojaBascula(d,nuevo){
   };
   const bb=h.querySelector("#bBorrarB");
   if(bb) bb.onclick=async()=>{ if(!confirm("¿Borrar este registro?")) return;
-    const { error }=await sb.from("pesos").delete().eq("id",d.id); if(error) return toast(error.message); cerrarHoja(h); cargarPesos(); };
+    const { error }=await sb.from("pesos").delete().eq("id",d.id); if(error) return toast(error.message);
+    await actualizarPesoPerfil(); cerrarHoja(h); toast("Registro borrado"); cargarPesos(); };
 }
 
 /* ---------- arranque ---------- */
