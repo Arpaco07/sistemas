@@ -1,0 +1,142 @@
+// =====================================================
+// Calorías Familia — función "calorias-ia"
+// Recibe la foto (o la descripción) del platillo y le pregunta a Gemini.
+// La llave NUNCA va aquí: se guarda como secreto GEMINI_API_KEY en
+// Supabase > Edge Functions > Secrets. (Opcional: GEMINI_MODEL)
+// =====================================================
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const MODELO = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash";
+
+const ESQUEMA_PLATILLO = {
+  type: "OBJECT",
+  properties: {
+    nombre: { type: "STRING", description: "Nombre corto del platillo en español de México" },
+    porcion_g: { type: "NUMBER", description: "Peso total estimado en gramos" },
+    kcal: { type: "NUMBER" },
+    proteina: { type: "NUMBER", description: "gramos" },
+    carbos: { type: "NUMBER", description: "gramos" },
+    grasa: { type: "NUMBER", description: "gramos" },
+    ingredientes: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          nombre: { type: "STRING" },
+          gramos: { type: "NUMBER" },
+          kcal: { type: "NUMBER" },
+          proteina: { type: "NUMBER" },
+        },
+        required: ["nombre", "gramos", "kcal", "proteina"],
+      },
+    },
+    confianza: { type: "STRING", enum: ["alta", "media", "baja"] },
+    comentario: { type: "STRING", description: "Una frase breve: supuestos que hiciste" },
+    es_comida: { type: "BOOLEAN", description: "false si la foto no muestra comida" },
+  },
+  required: ["nombre", "porcion_g", "kcal", "proteina", "carbos", "grasa", "ingredientes", "confianza", "comentario", "es_comida"],
+};
+
+const ESQUEMA_RESPUESTA = {
+  type: "OBJECT",
+  properties: {
+    respuesta: { type: "STRING", description: "Respuesta breve y clara en español" },
+    cambia_platillo: { type: "BOOLEAN", description: "true si hay que corregir los números del platillo" },
+    platillo: ESQUEMA_PLATILLO,
+  },
+  required: ["respuesta", "cambia_platillo"],
+};
+
+const GUIA = `Eres nutriólogo experto en comida mexicana y en porciones reales de restaurante y de casa.
+Estimas calorías y macronutrientes de forma realista: considera aceite de cocción, mantequilla, tortillas, salsas y guarniciones visibles.
+Usa como referencia de tamaño los platos, cubiertos y vasos de la foto.
+Los totales (kcal, proteina, carbos, grasa) deben ser la suma de los ingredientes y ser congruentes: kcal ≈ 4*proteina + 4*carbos + 9*grasa.
+Redondea a 1 decimal. Todo en español de México.`;
+
+async function gemini(parts: unknown[], schema: unknown) {
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) throw new Error("Falta el secreto GEMINI_API_KEY en Supabase");
+  const r = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: GUIA }] },
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json",
+          responseSchema: schema,
+        },
+      }),
+    },
+  );
+  const data = await r.json();
+  if (!r.ok) throw new Error(data?.error?.message || `Gemini respondió ${r.status}`);
+  const texto = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+  if (!texto) throw new Error("La IA no regresó respuesta, intenta otra vez");
+  return JSON.parse(texto);
+}
+
+function json(obj: unknown, status = 200) {
+  return new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    const body = await req.json();
+    const accion = body.accion;
+
+    if (accion === "foto") {
+      if (!body.imagen) return json({ error: "Falta la imagen" }, 400);
+      const nota = body.nota ? `Nota del usuario sobre el platillo: "${body.nota}". Tómala como verdad.` : "";
+      const out = await gemini(
+        [
+          { text: `Analiza la comida de esta foto y estima porción, calorías y macros. ${nota}` },
+          { inline_data: { mime_type: body.mime || "image/jpeg", data: body.imagen } },
+        ],
+        ESQUEMA_PLATILLO,
+      );
+      return json({ platillo: out });
+    }
+
+    if (accion === "texto") {
+      if (!body.descripcion) return json({ error: "Falta la descripción" }, 400);
+      const out = await gemini(
+        [{ text: `El usuario comió esto: "${body.descripcion}". Estima porción, calorías y macros.` }],
+        ESQUEMA_PLATILLO,
+      );
+      return json({ platillo: out });
+    }
+
+    if (accion === "preguntar") {
+      const historial = (body.historial || [])
+        .slice(-8)
+        .map((m: { rol: string; texto: string }) => `${m.rol === "yo" ? "Usuario" : "Nutriólogo"}: ${m.texto}`)
+        .join("\n");
+      const out = await gemini(
+        [{
+          text: `Platillo registrado (JSON): ${JSON.stringify(body.platillo)}
+Conversación previa:
+${historial || "(ninguna)"}
+Pregunta o corrección del usuario: "${body.pregunta}"
+Si el usuario corrige algo (cantidad, ingrediente, preparación), pon cambia_platillo=true y regresa el platillo completo corregido.
+Si solo pregunta, responde breve y pon cambia_platillo=false.`,
+        }],
+        ESQUEMA_RESPUESTA,
+      );
+      return json(out);
+    }
+
+    return json({ error: "Acción no válida" }, 400);
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500);
+  }
+});
