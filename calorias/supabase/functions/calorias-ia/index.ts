@@ -58,9 +58,21 @@ Usa como referencia de tamaño los platos, cubiertos y vasos de la foto.
 Los totales (kcal, proteina, carbos, grasa) deben ser la suma de los ingredientes y ser congruentes: kcal ≈ 4*proteina + 4*carbos + 9*grasa.
 Redondea a 1 decimal. Todo en español de México.`;
 
+// Busca la llave tolerando espacios o minúsculas en el nombre del secreto
+function llave(): string | null {
+  const env = Deno.env.toObject();
+  for (const [k, v] of Object.entries(env)) {
+    if (k.trim().toUpperCase().replace(/[\s-]+/g, "_") === "GEMINI_API_KEY" && v && v.trim()) return v.trim();
+  }
+  return null;
+}
+
 async function gemini(parts: unknown[], schema: unknown) {
-  const key = Deno.env.get("GEMINI_API_KEY");
-  if (!key) throw new Error("Falta el secreto GEMINI_API_KEY en Supabase");
+  const key = llave();
+  if (!key) {
+    const vistos = Object.keys(Deno.env.toObject()).filter((k) => /gemini|api|key|google/i.test(k) && !k.startsWith("SUPABASE_"));
+    throw new Error(`Falta el secreto GEMINI_API_KEY en Supabase. Secretos que veo: ${vistos.length ? vistos.join(", ") : "ninguno"}`);
+  }
   const r = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`,
     {
