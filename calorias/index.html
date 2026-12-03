@@ -786,6 +786,8 @@ async function cargarPesos(){
   $("#wComp").classList.toggle("hidden",!hay); $("#segPeso").classList.toggle("hidden",!hay);
   const ult=(arr,c)=>arr.length?r1(arr[arr.length-1][c])+(arr.length>1?`<span class="small mut" style="font-weight:400"> ${difTxt(arr[arr.length-1][c]-arr[0][c])}</span>`:""):"–";
   $("#wGrasa").innerHTML=ult(conG,"grasa_pct"); $("#wMusc").innerHTML=ult(conM,"masa_magra_kg"); $("#wVisc").innerHTML=ult(conV,"grasa_visceral");
+  const pintaCol=(id,arr,c)=>{ const st=arr.length?estadoDato(c,arr[arr.length-1][c],arr[arr.length-1]):null; $(id).style.color=st?COL_EST[st[1]][1]:""; };
+  pintaCol("#wGrasa",conG,"grasa_pct"); pintaCol("#wVisc",conV,"grasa_visceral");
   $("#chartPeso").innerHTML=grafLinea(pts.slice(-60),hay?CAMPO_GRAF:"peso_kg");
   pintarTodos(pts);
   $("#listaPesos").innerHTML = pts.length ? `<h2>Registros</h2>`+[...pts].reverse().slice(0,30).map(p=>`
@@ -801,6 +803,35 @@ async function cargarPesos(){
 }
 
 
+// Clasificación de cada dato con rangos de referencia generales (según sexo y edad del perfil)
+const COL_EST={bajo:["#e8f1fe","#2563eb"],ok:["#e3f6ee","#1f9d6b"],alto:["#fff3dc","#c27300"],muy:["#fdeaea","#d64545"]};
+function estadoDato(k,v,reg){
+  if(v==null||v==="") return null;
+  v=+v; const m=P.sexo==="m", e=+P.edad||35;
+  const imcCls=x=> x<18.5?["Bajo","bajo"]: x<25?["Saludable","ok"]: x<30?["Sobrepeso","alto"]:["Obesidad","muy"];
+  switch(k){
+    case "imc": return imcCls(v);
+    case "peso_kg": { const h=(+P.estatura_cm||170)/100; return imcCls(v/(h*h)); }
+    case "grasa_pct": {
+      // rangos tipo Gallagher por sexo y edad: [mínimo sano, máximo sano, máximo sobrepeso]
+      const r = m ? (e<40?[21,33,39]:e<60?[23,34,40]:[24,36,42]) : (e<40?[8,20,25]:e<60?[11,22,28]:[13,25,30]);
+      return v<r[0]?["Bajo","bajo"]: v<r[1]?["Saludable","ok"]: v<r[2]?["Alto","alto"]:["Muy alto","muy"];
+    }
+    case "grasa_visceral": return v<=9?["Saludable","ok"]: v<=14?["Alto","alto"]:["Muy alto","muy"];
+    case "agua_pct": { const r=m?[45,60]:[55,65]; return v<r[0]?["Bajo","bajo"]: v<=r[1]?["Saludable","ok"]:["Alto","alto"]; }
+    case "proteina_pct": return v<16?["Bajo","bajo"]: v<=20?["Saludable","ok"]:["Alto","ok"];
+    case "musculo_esq_kg": { if(!reg||!reg.peso_kg) return null; const pc=v/reg.peso_kg*100, r=m?[24,30]:[33,39];
+      return pc<r[0]?["Bajo","bajo"]: pc<=r[1]?["Saludable","ok"]:["Excelente","ok"]; }
+    case "edad_metabolica": return v<=e?["Bien (≤ tu edad)","ok"]: v<=e+5?["Arriba de tu edad","alto"]:["Muy arriba de tu edad","muy"];
+    default: return null;
+  }
+}
+function chipEstado(k,v,reg){
+  const st=estadoDato(k,v,reg); if(!st) return "";
+  const [bg,fg]=COL_EST[st[1]];
+  return `<span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;background:${bg};color:${fg};margin-left:6px;white-space:nowrap">${st[0]}</span>`;
+}
+
 // Tarjeta con TODOS los datos de la última medición de báscula
 function pintarTodos(pts){
   const conB=pts.filter(p=>CAMPOS_BASCULA.some(([k])=>k!=="peso_kg" && p[k]!=null));
@@ -810,11 +841,13 @@ function pintarTodos(pts){
   const filas=CAMPOS_BASCULA.filter(([k])=>u[k]!=null).map(([k,n,un])=>{
     let cambio="";
     if(ant && ant[k]!=null){ const d=+u[k]-+ant[k]; if(Math.abs(d)>=0.05) cambio=`<span class="small mut" style="font-weight:400;margin-left:6px">${difTxt(d)}</span>`; }
-    return `<div class="ing" data-graf="${k}" style="cursor:pointer;padding:9px 0"><span>${n}</span><span><b>${r1(u[k])}</b>${un?` <span class="mut small">${un}</span>`:""}${cambio}</span></div>`;
+    const st=estadoDato(k,u[k],u), col=st?COL_EST[st[1]][1]:"var(--tx)";
+    return `<div class="ing" data-graf="${k}" style="cursor:pointer;padding:9px 0;align-items:center"><span>${n}${chipEstado(k,u[k],u)}</span><span style="text-align:right;white-space:nowrap"><b style="color:${col}">${r1(u[k])}</b>${un?` <span class="mut small">${un}</span>`:""}${cambio}</span></div>`;
   }).join("");
   box.innerHTML=`<h2>Todos tus datos · ${fechaBonita(u.fecha)}</h2>
     ${ant?`<div class="small mut" style="margin:-4px 0 6px">Cambio contra ${fechaBonita(ant.fecha).toLowerCase()}. Toca un dato para ver su gráfica.</div>`:`<div class="small mut" style="margin:-4px 0 6px">Toca un dato para ver su gráfica.</div>`}
-    ${filas}`;
+    ${filas}
+    <div class="small mut" style="margin-top:10px">Rangos de referencia generales para ${P.sexo==="m"?"mujer":"hombre"} de ${P.edad} años. Las básculas de bioimpedancia son estimaciones: fíjate en la tendencia.</div>`;
   box.classList.remove("hidden");
   box.querySelectorAll("[data-graf]").forEach(r=>r.onclick=()=>{
     CAMPO_GRAF=r.dataset.graf;
