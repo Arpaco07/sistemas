@@ -175,6 +175,7 @@
       </div>
     </div>
     <div class="card" id="listaComidas"></div>
+    <button class="btn sec" id="bVerHist">📊 Ver historial de calorías</button>
   </div>
 
   <!-- HISTORIAL -->
@@ -193,6 +194,9 @@
     <div class="card"><h2>Proteína por día</h2><div id="chartProt"></div></div>
     <div class="card" id="listaDias"></div>
   </div>
+
+  <!-- GYM -->
+  <div class="wrap hidden" id="tGym" style="padding-top:4px"></div>
 
   <!-- PESO -->
   <div class="wrap hidden" id="tPeso" style="padding-top:4px">
@@ -237,7 +241,7 @@
 
   <nav class="tabs">
     <button data-t="tHoy" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Hoy</button>
-    <button data-t="tHist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Historial</button>
+    <button data-t="tGym"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Gym</button>
     <button class="fab" id="bAgregar" aria-label="Agregar comida"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></button>
     <button data-t="tPeso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 9a5 5 0 0 1 8 0l-3 3"/></svg>Peso</button>
     <button data-t="tPerfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</button>
@@ -304,12 +308,13 @@ function metas(p){
 /* ---------- vistas ---------- */
 function vista(id){ ["vLogin","vPerfiles","vApp"].forEach(v=>$("#"+v).classList.toggle("hidden",v!==id)); }
 function tab(id){
-  ["tHoy","tHist","tPeso","tPerfil"].forEach(t=>$("#"+t).classList.toggle("hidden",t!==id));
-  document.querySelectorAll("nav.tabs button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===id));
-  $("#titulo").textContent = {tHoy:"Mi día",tHist:"Historial",tPeso:"Peso",tPerfil:"Perfil"}[id];
+  ["tHoy","tHist","tGym","tPeso","tPerfil"].forEach(t=>$("#"+t).classList.toggle("hidden",t!==id));
+  document.querySelectorAll("nav.tabs button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===(id==="tHist"?"tHoy":id)));
+  $("#titulo").textContent = {tHoy:"Mi día",tHist:"Historial",tGym:"Gym",tPeso:"Peso",tPerfil:"Perfil"}[id];
   if(id==="tHoy") cargarDia();
   if(id==="tHist") cargarHistorial();
   if(id==="tPeso") cargarPesos();
+  if(id==="tGym") cargarGym();
   if(id==="tPerfil") pintarPerfil();
   window.scrollTo(0,0);
 }
@@ -945,8 +950,375 @@ function hojaBascula(d,nuevo){
     await actualizarPesoPerfil(); cerrarHoja(h); toast("Registro borrado"); cargarPesos(); };
 }
 
+/* =====================================================
+   GYM — rutinas, entrenos y progreso
+   ===================================================== */
+const IMG_EJ = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/";
+const EJ = [{"id":"Barbell_Bench_Press_-_Medium_Grip","n":"Press de banca con barra","g":"Pecho","e":"Barra","i":2},{"id":"Barbell_Incline_Bench_Press_-_Medium_Grip","n":"Press inclinado con barra","g":"Pecho","e":"Barra","i":2},{"id":"Decline_Barbell_Bench_Press","n":"Press declinado con barra","g":"Pecho","e":"Barra","i":2},{"id":"Dumbbell_Bench_Press","n":"Press de banca con mancuernas","g":"Pecho","e":"Mancuernas","i":2},{"id":"Incline_Dumbbell_Press","n":"Press inclinado con mancuernas","g":"Pecho","e":"Mancuernas","i":2},{"id":"Decline_Dumbbell_Bench_Press","n":"Press declinado con mancuernas","g":"Pecho","e":"Mancuernas","i":2},{"id":"Dumbbell_Flyes","n":"Aperturas con mancuernas","g":"Pecho","e":"Mancuernas","i":2},{"id":"Incline_Dumbbell_Flyes","n":"Aperturas inclinadas con mancuernas","g":"Pecho","e":"Mancuernas","i":2},{"id":"Butterfly","n":"Pec deck (mariposa)","g":"Pecho","e":"Máquina","i":2},{"id":"Machine_Bench_Press","n":"Press de pecho en máquina","g":"Pecho","e":"Máquina","i":2},{"id":"Leverage_Incline_Chest_Press","n":"Press inclinado en máquina","g":"Pecho","e":"Máquina","i":2},{"id":"Smith_Machine_Bench_Press","n":"Press de banca en Smith","g":"Pecho","e":"Smith","i":2},{"id":"Smith_Machine_Incline_Bench_Press","n":"Press inclinado en Smith","g":"Pecho","e":"Smith","i":2},{"id":"Cable_Crossover","n":"Cruce de poleas","g":"Pecho","e":"Polea","i":2},{"id":"Low_Cable_Crossover","n":"Cruce de poleas bajo","g":"Pecho","e":"Polea","i":2},{"id":"Incline_Cable_Flye","n":"Aperturas inclinadas en polea","g":"Pecho","e":"Polea","i":2},{"id":"Cable_Chest_Press","n":"Press de pecho en polea","g":"Pecho","e":"Polea","i":2},{"id":"Pushups","n":"Lagartijas","g":"Pecho","e":"Peso corporal","i":2},{"id":"Push-Ups_With_Feet_Elevated","n":"Lagartijas con pies elevados","g":"Pecho","e":"Peso corporal","i":2},{"id":"Straight-Arm_Dumbbell_Pullover","n":"Pullover con mancuerna","g":"Pecho","e":"Mancuernas","i":2},{"id":"Pullups","n":"Dominadas","g":"Espalda","e":"Peso corporal","i":2},{"id":"Chin-Up","n":"Dominadas supinas","g":"Espalda","e":"Peso corporal","i":2},{"id":"Wide-Grip_Lat_Pulldown","n":"Jalón al pecho agarre ancho","g":"Espalda","e":"Polea","i":2},{"id":"Close-Grip_Front_Lat_Pulldown","n":"Jalón al pecho agarre cerrado","g":"Espalda","e":"Polea","i":2},{"id":"V-Bar_Pulldown","n":"Jalón con triángulo","g":"Espalda","e":"Polea","i":2},{"id":"Underhand_Cable_Pulldowns","n":"Jalón supino","g":"Espalda","e":"Polea","i":2},{"id":"One_Arm_Lat_Pulldown","n":"Jalón a una mano","g":"Espalda","e":"Polea","i":2},{"id":"Straight-Arm_Pulldown","n":"Pullover en polea (brazos rectos)","g":"Espalda","e":"Polea","i":2},{"id":"Seated_Cable_Rows","n":"Remo sentado en polea","g":"Espalda","e":"Polea","i":2},{"id":"Seated_One-arm_Cable_Pulley_Rows","n":"Remo a una mano en polea","g":"Espalda","e":"Polea","i":2},{"id":"Bent_Over_Barbell_Row","n":"Remo con barra","g":"Espalda","e":"Barra","i":2},{"id":"Reverse_Grip_Bent-Over_Rows","n":"Remo con barra agarre supino","g":"Espalda","e":"Barra","i":2},{"id":"One-Arm_Dumbbell_Row","n":"Remo con mancuerna a una mano","g":"Espalda","e":"Mancuernas","i":2},{"id":"Bent_Over_Two-Dumbbell_Row","n":"Remo con dos mancuernas","g":"Espalda","e":"Mancuernas","i":2},{"id":"Dumbbell_Incline_Row","n":"Remo con mancuernas en banco inclinado","g":"Espalda","e":"Mancuernas","i":2},{"id":"T-Bar_Row_with_Handle","n":"Remo en T","g":"Espalda","e":"Barra","i":2},{"id":"Lying_T-Bar_Row","n":"Remo en T en máquina","g":"Espalda","e":"Máquina","i":2},{"id":"Leverage_High_Row","n":"Remo alto en máquina","g":"Espalda","e":"Máquina","i":2},{"id":"Leverage_Iso_Row","n":"Remo en máquina","g":"Espalda","e":"Máquina","i":2},{"id":"Smith_Machine_Bent_Over_Row","n":"Remo en Smith","g":"Espalda","e":"Smith","i":2},{"id":"Barbell_Deadlift","n":"Peso muerto","g":"Espalda","e":"Barra","i":2},{"id":"Rack_Pulls","n":"Peso muerto en rack (parcial)","g":"Espalda","e":"Barra","i":2},{"id":"Hyperextensions_With_No_Hyperextension_Bench","n":"Hiperextensiones","g":"Espalda","e":"Peso corporal","i":2},{"id":"Standing_Military_Press","n":"Press militar de pie","g":"Hombro","e":"Barra","i":2},{"id":"Seated_Barbell_Military_Press","n":"Press militar sentado con barra","g":"Hombro","e":"Barra","i":2},{"id":"Dumbbell_Shoulder_Press","n":"Press de hombro con mancuernas","g":"Hombro","e":"Mancuernas","i":2},{"id":"Seated_Dumbbell_Press","n":"Press de hombro sentado con mancuernas","g":"Hombro","e":"Mancuernas","i":2},{"id":"Arnold_Dumbbell_Press","n":"Press Arnold","g":"Hombro","e":"Mancuernas","i":2},{"id":"Dumbbell_One-Arm_Shoulder_Press","n":"Press de hombro a una mano","g":"Hombro","e":"Mancuernas","i":2},{"id":"Machine_Shoulder_Military_Press","n":"Press de hombro en máquina","g":"Hombro","e":"Máquina","i":2},{"id":"Smith_Machine_Overhead_Shoulder_Press","n":"Press de hombro en Smith","g":"Hombro","e":"Smith","i":2},{"id":"Cable_Shoulder_Press","n":"Press de hombro en polea","g":"Hombro","e":"Polea","i":2},{"id":"Side_Lateral_Raise","n":"Elevaciones laterales","g":"Hombro","e":"Mancuernas","i":2},{"id":"Seated_Side_Lateral_Raise","n":"Elevaciones laterales sentado","g":"Hombro","e":"Mancuernas","i":2},{"id":"One-Arm_Side_Laterals","n":"Elevación lateral a una mano","g":"Hombro","e":"Mancuernas","i":2},{"id":"Cable_Seated_Lateral_Raise","n":"Elevaciones laterales en polea","g":"Hombro","e":"Polea","i":2},{"id":"Front_Dumbbell_Raise","n":"Elevaciones frontales con mancuernas","g":"Hombro","e":"Mancuernas","i":2},{"id":"Front_Cable_Raise","n":"Elevación frontal en polea","g":"Hombro","e":"Polea","i":2},{"id":"Reverse_Flyes","n":"Pájaros con mancuernas (deltoide posterior)","g":"Hombro","e":"Mancuernas","i":2},{"id":"Reverse_Machine_Flyes","n":"Pec deck invertido","g":"Hombro","e":"Máquina","i":2},{"id":"Cable_Rear_Delt_Fly","n":"Aperturas posteriores en polea","g":"Hombro","e":"Polea","i":2},{"id":"Face_Pull","n":"Face pull","g":"Hombro","e":"Polea","i":2},{"id":"Upright_Barbell_Row","n":"Remo al mentón con barra","g":"Hombro","e":"Barra","i":2},{"id":"External_Rotation_with_Cable","n":"Rotación externa en polea","g":"Hombro","e":"Polea","i":2},{"id":"Barbell_Shrug","n":"Encogimientos con barra","g":"Trapecio","e":"Barra","i":2},{"id":"Dumbbell_Shrug","n":"Encogimientos con mancuernas","g":"Trapecio","e":"Mancuernas","i":2},{"id":"Smith_Machine_Upright_Row","n":"Remo al mentón en Smith","g":"Trapecio","e":"Smith","i":2},{"id":"Standing_Dumbbell_Upright_Row","n":"Remo al mentón con mancuernas","g":"Trapecio","e":"Mancuernas","i":2},{"id":"Barbell_Curl","n":"Curl con barra","g":"Bíceps","e":"Barra","i":2},{"id":"EZ-Bar_Curl","n":"Curl con barra Z","g":"Bíceps","e":"Barra Z","i":2},{"id":"Dumbbell_Bicep_Curl","n":"Curl con mancuernas","g":"Bíceps","e":"Mancuernas","i":2},{"id":"Dumbbell_Alternate_Bicep_Curl","n":"Curl alterno con mancuernas","g":"Bíceps","e":"Mancuernas","i":2},{"id":"Hammer_Curls","n":"Curl martillo","g":"Bíceps","e":"Mancuernas","i":2},{"id":"Cross_Body_Hammer_Curl","n":"Curl martillo cruzado","g":"Bíceps","e":"Mancuernas","i":2},{"id":"Incline_Dumbbell_Curl","n":"Curl inclinado con mancuernas","g":"Bíceps","e":"Mancuernas","i":2},{"id":"Concentration_Curls","n":"Curl concentrado","g":"Bíceps","e":"Mancuernas","i":2},{"id":"Preacher_Curl","n":"Curl predicador con barra","g":"Bíceps","e":"Barra","i":2},{"id":"One_Arm_Dumbbell_Preacher_Curl","n":"Curl predicador con mancuerna","g":"Bíceps","e":"Mancuernas","i":2},{"id":"Machine_Preacher_Curls","n":"Curl predicador en máquina","g":"Bíceps","e":"Máquina","i":2},{"id":"Standing_Biceps_Cable_Curl","n":"Curl en polea","g":"Bíceps","e":"Polea","i":2},{"id":"Cable_Hammer_Curls_-_Rope_Attachment","n":"Curl martillo en polea con cuerda","g":"Bíceps","e":"Polea","i":2},{"id":"Overhead_Cable_Curl","n":"Curl en polea alta","g":"Bíceps","e":"Polea","i":2},{"id":"Drag_Curl","n":"Curl arrastre (drag curl)","g":"Bíceps","e":"Barra","i":2},{"id":"Spider_Curl","n":"Curl araña","g":"Bíceps","e":"Barra Z","i":2},{"id":"Zottman_Curl","n":"Curl Zottman","g":"Bíceps","e":"Mancuernas","i":2},{"id":"Reverse_Barbell_Curl","n":"Curl inverso con barra","g":"Bíceps","e":"Barra","i":2},{"id":"Triceps_Pushdown","n":"Extensión de tríceps en polea (barra)","g":"Tríceps","e":"Polea","i":2},{"id":"Triceps_Pushdown_-_Rope_Attachment","n":"Extensión de tríceps en polea con cuerda","g":"Tríceps","e":"Polea","i":2},{"id":"Triceps_Pushdown_-_V-Bar_Attachment","n":"Extensión de tríceps en polea con V","g":"Tríceps","e":"Polea","i":2},{"id":"Reverse_Grip_Triceps_Pushdown","n":"Extensión de tríceps agarre inverso","g":"Tríceps","e":"Polea","i":2},{"id":"Cable_One_Arm_Tricep_Extension","n":"Extensión de tríceps a una mano en polea","g":"Tríceps","e":"Polea","i":2},{"id":"Triceps_Overhead_Extension_with_Rope","n":"Extensión de tríceps sobre la cabeza con cuerda","g":"Tríceps","e":"Polea","i":2},{"id":"EZ-Bar_Skullcrusher","n":"Rompecráneos con barra Z","g":"Tríceps","e":"Barra Z","i":2},{"id":"Lying_Dumbbell_Tricep_Extension","n":"Rompecráneos con mancuernas","g":"Tríceps","e":"Mancuernas","i":2},{"id":"Standing_Dumbbell_Triceps_Extension","n":"Extensión de tríceps con mancuerna de pie","g":"Tríceps","e":"Mancuernas","i":2},{"id":"Seated_Triceps_Press","n":"Extensión de tríceps sentado con mancuerna","g":"Tríceps","e":"Mancuernas","i":2},{"id":"Tricep_Dumbbell_Kickback","n":"Patada de tríceps","g":"Tríceps","e":"Mancuernas","i":2},{"id":"Close-Grip_Barbell_Bench_Press","n":"Press de banca agarre cerrado","g":"Tríceps","e":"Barra","i":2},{"id":"Dips_-_Triceps_Version","n":"Fondos en paralelas","g":"Tríceps","e":"Peso corporal","i":2},{"id":"Bench_Dips","n":"Fondos en banco","g":"Tríceps","e":"Peso corporal","i":2},{"id":"Dip_Machine","n":"Fondos en máquina","g":"Tríceps","e":"Máquina","i":2},{"id":"Machine_Triceps_Extension","n":"Extensión de tríceps en máquina","g":"Tríceps","e":"Máquina","i":2},{"id":"Barbell_Squat","n":"Sentadilla con barra","g":"Pierna","e":"Barra","i":2},{"id":"Front_Barbell_Squat","n":"Sentadilla frontal","g":"Pierna","e":"Barra","i":2},{"id":"Smith_Machine_Squat","n":"Sentadilla en Smith","g":"Pierna","e":"Smith","i":2},{"id":"Hack_Squat","n":"Sentadilla hack","g":"Pierna","e":"Máquina","i":2},{"id":"Dumbbell_Squat","n":"Sentadilla con mancuernas","g":"Pierna","e":"Mancuernas","i":2},{"id":"Plie_Dumbbell_Squat","n":"Sentadilla sumo con mancuerna","g":"Pierna","e":"Mancuernas","i":2},{"id":"Bodyweight_Squat","n":"Sentadilla sin peso","g":"Pierna","e":"Peso corporal","i":2},{"id":"Leg_Press","n":"Prensa de pierna","g":"Pierna","e":"Máquina","i":2},{"id":"Narrow_Stance_Leg_Press","n":"Prensa de pierna pies juntos","g":"Pierna","e":"Máquina","i":2},{"id":"Leg_Extensions","n":"Extensión de cuádriceps","g":"Pierna","e":"Máquina","i":2},{"id":"Single-Leg_Leg_Extension","n":"Extensión de cuádriceps a una pierna","g":"Pierna","e":"Máquina","i":2},{"id":"Dumbbell_Lunges","n":"Desplantes con mancuernas","g":"Pierna","e":"Mancuernas","i":2},{"id":"Barbell_Walking_Lunge","n":"Desplantes caminando con barra","g":"Pierna","e":"Barra","i":2},{"id":"Dumbbell_Rear_Lunge","n":"Desplante hacia atrás con mancuernas","g":"Pierna","e":"Mancuernas","i":2},{"id":"Split_Squat_with_Dumbbells","n":"Sentadilla búlgara con mancuernas","g":"Pierna","e":"Mancuernas","i":2},{"id":"Dumbbell_Step_Ups","n":"Subidas al banco con mancuernas","g":"Pierna","e":"Mancuernas","i":2},{"id":"Romanian_Deadlift","n":"Peso muerto rumano","g":"Femoral y glúteo","e":"Barra","i":2},{"id":"Stiff-Legged_Dumbbell_Deadlift","n":"Peso muerto rumano con mancuernas","g":"Femoral y glúteo","e":"Mancuernas","i":2},{"id":"Stiff-Legged_Barbell_Deadlift","n":"Peso muerto piernas rectas","g":"Femoral y glúteo","e":"Barra","i":2},{"id":"Sumo_Deadlift","n":"Peso muerto sumo","g":"Femoral y glúteo","e":"Barra","i":2},{"id":"Lying_Leg_Curls","n":"Curl femoral acostado","g":"Femoral y glúteo","e":"Máquina","i":2},{"id":"Seated_Leg_Curl","n":"Curl femoral sentado","g":"Femoral y glúteo","e":"Máquina","i":2},{"id":"Standing_Leg_Curl","n":"Curl femoral de pie","g":"Femoral y glúteo","e":"Máquina","i":2},{"id":"Good_Morning","n":"Buenos días con barra","g":"Femoral y glúteo","e":"Barra","i":2},{"id":"Glute_Ham_Raise","n":"Glute ham raise","g":"Femoral y glúteo","e":"Máquina","i":2},{"id":"Barbell_Hip_Thrust","n":"Hip thrust con barra","g":"Femoral y glúteo","e":"Barra","i":2},{"id":"Barbell_Glute_Bridge","n":"Puente de glúteo con barra","g":"Femoral y glúteo","e":"Barra","i":2},{"id":"Single_Leg_Glute_Bridge","n":"Puente de glúteo a una pierna","g":"Femoral y glúteo","e":"Peso corporal","i":2},{"id":"One-Legged_Cable_Kickback","n":"Patada de glúteo en polea","g":"Femoral y glúteo","e":"Polea","i":2},{"id":"Pull_Through","n":"Pull through en polea","g":"Femoral y glúteo","e":"Polea","i":2},{"id":"Thigh_Abductor","n":"Abductores en máquina","g":"Femoral y glúteo","e":"Máquina","i":2},{"id":"Thigh_Adductor","n":"Aductores en máquina","g":"Femoral y glúteo","e":"Máquina","i":2},{"id":"Standing_Calf_Raises","n":"Pantorrilla de pie en máquina","g":"Pantorrilla","e":"Máquina","i":2},{"id":"Seated_Calf_Raise","n":"Pantorrilla sentado","g":"Pantorrilla","e":"Máquina","i":2},{"id":"Calf_Press_On_The_Leg_Press_Machine","n":"Pantorrilla en prensa","g":"Pantorrilla","e":"Máquina","i":2},{"id":"Smith_Machine_Calf_Raise","n":"Pantorrilla en Smith","g":"Pantorrilla","e":"Smith","i":2},{"id":"Standing_Dumbbell_Calf_Raise","n":"Pantorrilla con mancuerna","g":"Pantorrilla","e":"Mancuernas","i":2},{"id":"Crunches","n":"Abdominales (crunch)","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Cable_Crunch","n":"Crunch en polea","g":"Abdomen","e":"Polea","i":2},{"id":"Ab_Crunch_Machine","n":"Crunch en máquina","g":"Abdomen","e":"Máquina","i":2},{"id":"Reverse_Crunch","n":"Crunch inverso","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Hanging_Leg_Raise","n":"Elevación de piernas colgado","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Flat_Bench_Lying_Leg_Raise","n":"Elevación de piernas en banco","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Plank","n":"Plancha","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Side_Bridge","n":"Plancha lateral","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Russian_Twist","n":"Giros rusos","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Oblique_Crunches","n":"Crunch oblicuo","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Decline_Crunch","n":"Crunch declinado","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Dead_Bug","n":"Dead bug","g":"Abdomen","e":"Peso corporal","i":2},{"id":"Pallof_Press","n":"Pallof press","g":"Abdomen","e":"Polea","i":2},{"id":"Standing_Cable_Wood_Chop","n":"Leñador en polea","g":"Abdomen","e":"Polea","i":2},{"id":"Barbell_Ab_Rollout_-_On_Knees","n":"Rueda abdominal (rodillas)","g":"Abdomen","e":"Barra","i":2},{"id":"Palms-Up_Barbell_Wrist_Curl_Over_A_Bench","n":"Curl de muñeca con barra","g":"Antebrazo","e":"Barra","i":2},{"id":"Palms-Down_Wrist_Curl_Over_A_Bench","n":"Curl de muñeca inverso con barra","g":"Antebrazo","e":"Barra","i":2}];
+const EJ_MAP = Object.fromEntries(EJ.map(e=>[e.id,e]));
+const GRUPOS = ["Pecho","Espalda","Hombro","Trapecio","Bíceps","Tríceps","Pierna","Femoral y glúteo","Pantorrilla","Abdomen","Antebrazo"];
+const ej = (id,s,r,d)=>({id,n:EJ_MAP[id]?.n||id,series:s,reps:r,descanso:d||90});
+const SUGERIDAS = [
+  {grupo:"Cuerpo completo · 3 días", desc:"Ideal para empezar o con poco tiempo. Lunes, miércoles y viernes alternando A y B.", rutinas:[
+    {nombre:"Cuerpo completo A", ejercicios:[ej("Barbell_Squat",3,"8-10",120),ej("Barbell_Bench_Press_-_Medium_Grip",3,"8-10",120),ej("Seated_Cable_Rows",3,"10-12"),ej("Dumbbell_Shoulder_Press",3,"10-12"),ej("Lying_Leg_Curls",3,"10-12"),ej("Hammer_Curls",2,"12"),ej("Triceps_Pushdown_-_Rope_Attachment",2,"12"),ej("Plank",3,"40 s",60)]},
+    {nombre:"Cuerpo completo B", ejercicios:[ej("Romanian_Deadlift",3,"8-10",120),ej("Incline_Dumbbell_Press",3,"8-12"),ej("Wide-Grip_Lat_Pulldown",3,"10-12"),ej("Leg_Press",3,"10-12"),ej("Side_Lateral_Raise",3,"12-15",60),ej("Dumbbell_Bicep_Curl",2,"10-12"),ej("Cable_Crunch",3,"12-15",60)]}]},
+  {grupo:"Torso / Pierna · 4 días", desc:"Buen balance entre fuerza y volumen. Lun torso A, mar pierna A, jue torso B, vie pierna B.", rutinas:[
+    {nombre:"Torso A", ejercicios:[ej("Barbell_Bench_Press_-_Medium_Grip",4,"6-8",150),ej("Bent_Over_Barbell_Row",4,"6-8",150),ej("Seated_Dumbbell_Press",3,"8-10"),ej("Wide-Grip_Lat_Pulldown",3,"10-12"),ej("Cable_Crossover",3,"12-15",60),ej("EZ-Bar_Curl",3,"10-12",60),ej("Triceps_Pushdown",3,"10-12",60)]},
+    {nombre:"Pierna A", ejercicios:[ej("Barbell_Squat",4,"6-8",180),ej("Romanian_Deadlift",3,"8-10",120),ej("Leg_Press",3,"10-12"),ej("Leg_Extensions",3,"12-15",60),ej("Lying_Leg_Curls",3,"10-12",60),ej("Standing_Calf_Raises",4,"12-15",60),ej("Hanging_Leg_Raise",3,"10-12",60)]},
+    {nombre:"Torso B", ejercicios:[ej("Incline_Dumbbell_Press",4,"8-10",120),ej("Pullups",4,"6-10",120),ej("Machine_Shoulder_Military_Press",3,"10-12"),ej("One-Arm_Dumbbell_Row",3,"10-12"),ej("Side_Lateral_Raise",4,"12-15",60),ej("Face_Pull",3,"15",60),ej("Hammer_Curls",3,"10-12",60),ej("Triceps_Overhead_Extension_with_Rope",3,"10-12",60)]},
+    {nombre:"Pierna B", ejercicios:[ej("Hack_Squat",4,"8-10",150),ej("Barbell_Hip_Thrust",4,"8-10",120),ej("Dumbbell_Lunges",3,"10 por pierna"),ej("Seated_Leg_Curl",3,"10-12",60),ej("Thigh_Adductor",3,"12-15",60),ej("Seated_Calf_Raise",4,"15",60),ej("Cable_Crunch",3,"12-15",60)]}]},
+  {grupo:"Empuje / Tirón / Pierna · 6 días", desc:"Para entrenar seguido con buen volumen. Se repite 2 veces por semana.", rutinas:[
+    {nombre:"Empuje (pecho, hombro, tríceps)", ejercicios:[ej("Barbell_Bench_Press_-_Medium_Grip",4,"6-8",150),ej("Incline_Dumbbell_Press",3,"8-10",120),ej("Seated_Dumbbell_Press",3,"8-10"),ej("Butterfly",3,"12-15",60),ej("Side_Lateral_Raise",4,"12-15",60),ej("Triceps_Pushdown_-_Rope_Attachment",3,"10-12",60),ej("Triceps_Overhead_Extension_with_Rope",3,"10-12",60)]},
+    {nombre:"Tirón (espalda, bíceps)", ejercicios:[ej("Barbell_Deadlift",3,"5",180),ej("Pullups",4,"6-10",120),ej("Seated_Cable_Rows",3,"8-10"),ej("One-Arm_Dumbbell_Row",3,"10-12"),ej("Face_Pull",3,"15",60),ej("Barbell_Curl",3,"8-10",60),ej("Hammer_Curls",3,"10-12",60)]},
+    {nombre:"Pierna", ejercicios:[ej("Barbell_Squat",4,"6-8",180),ej("Romanian_Deadlift",3,"8-10",120),ej("Leg_Press",3,"10-12"),ej("Lying_Leg_Curls",3,"10-12",60),ej("Leg_Extensions",3,"12-15",60),ej("Standing_Calf_Raises",4,"12-15",60),ej("Hanging_Leg_Raise",3,"12",60)]}]},
+  {grupo:"Solo mancuernas · 3 días", desc:"Para entrenar en casa o cuando el gym está lleno.", rutinas:[
+    {nombre:"Mancuernas · Superior", ejercicios:[ej("Dumbbell_Bench_Press",4,"8-12"),ej("One-Arm_Dumbbell_Row",4,"10-12"),ej("Dumbbell_Shoulder_Press",3,"10-12"),ej("Dumbbell_Flyes",3,"12"),ej("Side_Lateral_Raise",3,"15",60),ej("Dumbbell_Alternate_Bicep_Curl",3,"10-12",60),ej("Standing_Dumbbell_Triceps_Extension",3,"10-12",60)]},
+    {nombre:"Mancuernas · Inferior", ejercicios:[ej("Dumbbell_Squat",4,"10-12"),ej("Stiff-Legged_Dumbbell_Deadlift",4,"10-12"),ej("Split_Squat_with_Dumbbells",3,"10 por pierna"),ej("Dumbbell_Step_Ups",3,"10 por pierna"),ej("Standing_Dumbbell_Calf_Raise",4,"15",60),ej("Russian_Twist",3,"20",60)]}]},
+];
+
+let RUTINAS=[], SESIONES=[], SES=null, SES_GUARDA=null, CRONO=null, DESCANSO=null;
+
+function imgEj(id,n=0){ return EJ_MAP[id] ? `${IMG_EJ}${id}/${n}.jpg` : ""; }
+function thumbEj(id,size=48){
+  const src=imgEj(id);
+  return src ? `<img src="${src}" loading="lazy" alt="" style="width:${size}px;height:${size}px;border-radius:10px;object-fit:cover;background:#fff;flex:none;border:1px solid var(--line)">`
+             : `<div class="thumb" style="width:${size}px;height:${size}px;font-size:${size/2}px">🏋️</div>`;
+}
+const e1rm=(kg,reps)=> (+kg>0 && +reps>0) ? +kg*(1+ +reps/30) : 0; // fórmula de Epley
+function durTxt(seg){ seg=Math.max(0,Math.round(seg)); const h=Math.floor(seg/3600), m=Math.floor(seg%3600/60), s=seg%60;
+  return h?`${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`:`${m}:${String(s).padStart(2,"0")}`; }
+
+async function cargarGym(){
+  const [r,s] = await Promise.all([
+    sb.from("rutinas").select("*").eq("perfil_id",P.id).order("orden").order("created_at"),
+    sb.from("sesiones").select("*").eq("perfil_id",P.id).order("inicio",{ascending:false}).limit(200)
+  ]);
+  if(r.error||s.error) return toast("Error: "+(r.error||s.error).message);
+  RUTINAS=r.data||[]; SESIONES=s.data||[];
+  const activa=SESIONES.find(x=>!x.fin);
+  pintarGym(activa);
+}
+
+function pintarGym(activa){
+  const semana=sumarDias(hoyISO(),-6);
+  const hechas=SESIONES.filter(x=>x.fin);
+  const enSemana=hechas.filter(x=>x.fecha>=semana).length;
+  let html="";
+  if(activa) html+=`<div class="card" style="background:var(--pri);color:#fff">
+      <div class="row"><div class="grow"><b>Entrenamiento en curso</b><br><span class="small" style="opacity:.85">${esc(activa.nombre)} · empezó ${new Date(activa.inicio).toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"})}</span></div>
+      <button class="btn" id="gContinuar" style="width:auto;background:#fff;color:var(--pri)">Continuar</button></div></div>`;
+  html+=`<div class="card"><div class="grid3">
+      <div class="stat"><b>${enSemana}</b><small>entrenos esta semana</small></div>
+      <div class="stat"><b>${hechas.length}</b><small>entrenos totales</small></div>
+      <div class="stat"><b>${hechas[0]?fechaBonita(hechas[0].fecha).split(" ")[0]:"–"}</b><small>último</small></div></div></div>`;
+  html+=`<div class="card"><h2>Mis rutinas</h2>`;
+  html+= RUTINAS.length ? RUTINAS.map(r=>{
+      const ult=hechas.find(x=>x.rutina_id===r.id);
+      return `<div class="meal" data-r="${r.id}">${thumbEj(r.ejercicios[0]?.id,54)}
+        <div class="grow"><div class="n">${esc(r.nombre)}</div><div class="small mut">${r.ejercicios.length} ejercicios${ult?` · última vez ${fechaBonita(ult.fecha).toLowerCase()}`:""}</div></div>
+        <button class="btn" data-go="${r.id}" style="width:auto;padding:10px 14px">▶</button></div>`; }).join("")
+    : `<div class="empty small">Aún no tienes rutinas. Crea la tuya o agrega una sugerida.</div>`;
+  html+=`<div class="btns" style="margin-top:10px"><button class="btn sec" id="gNueva">+ Nueva rutina</button><button class="btn sec" id="gLibre">Entreno libre</button></div></div>`;
+  html+=`<div class="card"><h2>Rutinas sugeridas</h2>${SUGERIDAS.map((g,i)=>`
+      <div class="meal" data-sug="${i}"><div class="thumb" style="font-size:22px">💪</div><div class="grow"><div class="n">${esc(g.grupo)}</div><div class="small mut">${esc(g.desc)}</div></div><span class="mut">›</span></div>`).join("")}</div>`;
+  html+=`<div class="card"><h2>Historial de entrenos</h2>${hechas.length ? hechas.slice(0,20).map(x=>{
+      const series=x.ejercicios.reduce((a,e)=>a+(e.series||[]).filter(s=>s.hecho).length,0);
+      return `<div class="meal" data-ses="${x.id}"><div class="grow"><div class="n">${esc(x.nombre)}</div>
+        <div class="small mut">${fechaBonita(x.fecha)} · ${durTxt((new Date(x.fin)-new Date(x.inicio))/1000)} · ${series} series · ${r0(x.volumen)} kg</div></div><span class="mut">›</span></div>`; }).join("")
+    : `<div class="empty small">Tus entrenos terminados aparecen aquí.</div>`}</div>`;
+  $("#tGym").innerHTML=html;
+  const q=s=>$("#tGym").querySelector(s);
+  if(q("#gContinuar")) q("#gContinuar").onclick=()=>abrirSesion(activa);
+  q("#gNueva").onclick=()=>editarRutina(null);
+  q("#gLibre").onclick=()=>empezarSesion(null);
+  $("#tGym").querySelectorAll("[data-go]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); empezarSesion(RUTINAS.find(r=>r.id===b.dataset.go)); });
+  $("#tGym").querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>verRutina(RUTINAS.find(r=>r.id===b.dataset.r)));
+  $("#tGym").querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>verSugerida(SUGERIDAS[+b.dataset.sug]));
+  $("#tGym").querySelectorAll("[data-ses]").forEach(b=>b.onclick=()=>verSesion(SESIONES.find(s=>s.id===b.dataset.ses)));
+}
+
+/* ---------- rutinas ---------- */
+function listaEjHTML(ejs){
+  return ejs.map(e=>`<div class="meal" data-ej="${esc(e.id)}">${thumbEj(e.id,44)}<div class="grow"><div class="n">${esc(e.n)}</div>
+    <div class="small mut">${e.series} series × ${esc(e.reps)} · descanso ${e.descanso||90} s</div></div></div>`).join("");
+}
+function verRutina(r){
+  const h=abrirHoja(`<h3>${esc(r.nombre)}</h3><div class="card" style="margin-bottom:12px">${listaEjHTML(r.ejercicios)}</div>
+    <button class="btn" id="vrGo">▶ Empezar entreno</button>
+    <div class="btns" style="margin-top:8px"><button class="btn sec" id="vrEd">Editar</button><button class="btn sec" id="vrBack">← Regresar</button></div>`);
+  h.querySelectorAll("[data-ej]").forEach(x=>x.onclick=()=>verEjercicio(x.dataset.ej, r.ejercicios.find(e=>e.id===x.dataset.ej)?.n));
+  h.querySelector("#vrGo").onclick=()=>{ cerrarHoja(h); empezarSesion(r); };
+  h.querySelector("#vrEd").onclick=()=>{ cerrarHoja(h); editarRutina(r); };
+  h.querySelector("#vrBack").onclick=()=>cerrarHoja(h);
+}
+function verSugerida(g){
+  const h=abrirHoja(`<h3>${esc(g.grupo)}</h3><p class="small mut" style="margin-top:-6px">${esc(g.desc)}</p>
+    ${g.rutinas.map(r=>`<div class="card"><h2>${esc(r.nombre)}</h2>${listaEjHTML(r.ejercicios)}</div>`).join("")}
+    <button class="btn" id="vsAdd">Agregar ${g.rutinas.length>1?`las ${g.rutinas.length} rutinas`:"la rutina"} a mis rutinas</button>
+    <button class="btn ghost" id="vsBack" style="margin-top:6px">← Regresar</button>
+    <p class="small mut">Después las puedes editar: cambiar ejercicios, series o repeticiones.</p>`);
+  h.querySelectorAll("[data-ej]").forEach(x=>x.onclick=()=>verEjercicio(x.dataset.ej));
+  h.querySelector("#vsBack").onclick=()=>cerrarHoja(h);
+  h.querySelector("#vsAdd").onclick=async()=>{
+    const base=RUTINAS.length;
+    const filas=g.rutinas.map((r,i)=>({perfil_id:P.id,nombre:r.nombre,ejercicios:r.ejercicios,orden:base+i}));
+    const { error } = await sb.from("rutinas").insert(filas); if(error) return toast("Error: "+error.message);
+    cerrarHoja(h); toast("Rutinas agregadas ✓"); cargarGym();
+  };
+}
+function editarRutina(r){
+  const nueva=!r; let ejs=r?JSON.parse(JSON.stringify(r.ejercicios)):[];
+  const h=abrirHoja(`<h3>${nueva?"Nueva rutina":"Editar rutina"}</h3>
+    <label class="field"><span>Nombre</span><input id="erNom" value="${esc(r?.nombre||"")}" placeholder="Ej. Pecho y tríceps"></label>
+    <div id="erLista"></div>
+    <button class="btn sec" id="erAdd" style="margin:6px 0 14px">+ Agregar ejercicio</button>
+    <button class="btn" id="erSave">Guardar rutina</button>
+    <button class="btn sec" id="erCancel" style="margin-top:8px">Cancelar</button>
+    ${!nueva?`<button class="btn ghost" id="erDel" style="margin-top:14px;color:var(--bad);font-size:14px">Borrar esta rutina</button>`:""}`);
+  const q=s=>h.querySelector(s);
+  function pintar(){
+    q("#erLista").innerHTML = ejs.length ? ejs.map((e,i)=>`
+      <div class="card" style="padding:12px;margin-bottom:8px">
+        <div class="row">${thumbEj(e.id,40)}<b class="grow" style="font-size:15px">${esc(e.n)}</b>
+          <button data-up="${i}" class="mut" style="padding:6px">↑</button><button data-dn="${i}" class="mut" style="padding:6px">↓</button><button data-x="${i}" style="padding:6px;color:var(--bad)">✕</button></div>
+        <div class="grid3" style="margin-top:8px">
+          <div class="mbox"><span>Series</span><input data-k="series" data-i="${i}" type="number" inputmode="numeric" value="${e.series}"></div>
+          <div class="mbox"><span>Reps</span><input data-k="reps" data-i="${i}" value="${esc(e.reps)}"></div>
+          <div class="mbox"><span>Descanso s</span><input data-k="descanso" data-i="${i}" type="number" inputmode="numeric" value="${e.descanso||90}"></div>
+        </div></div>`).join("") : `<div class="empty small">Agrega ejercicios a tu rutina.</div>`;
+    q("#erLista").querySelectorAll("input[data-k]").forEach(inp=>inp.oninput=()=>{ const e=ejs[+inp.dataset.i]; e[inp.dataset.k]= inp.dataset.k==="reps"?inp.value:(+inp.value||0); });
+    q("#erLista").querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.up; if(i>0){ [ejs[i-1],ejs[i]]=[ejs[i],ejs[i-1]]; pintar(); } });
+    q("#erLista").querySelectorAll("[data-dn]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.dn; if(i<ejs.length-1){ [ejs[i+1],ejs[i]]=[ejs[i],ejs[i+1]]; pintar(); } });
+    q("#erLista").querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{ ejs.splice(+b.dataset.x,1); pintar(); });
+  }
+  pintar();
+  q("#erAdd").onclick=()=>elegirEjercicio(sel=>{ sel.forEach(e=>ejs.push({id:e.id,n:e.n,series:3,reps:"10-12",descanso:90})); pintar(); });
+  q("#erCancel").onclick=()=>cerrarHoja(h);
+  q("#erSave").onclick=async()=>{
+    const nombre=q("#erNom").value.trim(); if(!nombre) return toast("Ponle nombre a la rutina");
+    if(!ejs.length) return toast("Agrega al menos un ejercicio");
+    const d={nombre,ejercicios:ejs};
+    const res = nueva ? await sb.from("rutinas").insert({...d,perfil_id:P.id,orden:RUTINAS.length}) : await sb.from("rutinas").update(d).eq("id",r.id);
+    if(res.error) return toast("Error: "+res.error.message);
+    cerrarHoja(h); toast("Rutina guardada ✓"); cargarGym();
+  };
+  if(q("#erDel")) q("#erDel").onclick=async()=>{ if(!confirm(`¿Borrar la rutina "${r.nombre}"? Tus entrenos pasados se conservan.`)) return;
+    const { error }=await sb.from("rutinas").delete().eq("id",r.id); if(error) return toast(error.message); cerrarHoja(h); toast("Rutina borrada"); cargarGym(); };
+}
+
+/* ---------- selector de ejercicios ---------- */
+function elegirEjercicio(cb,multi=true){
+  let grupo="", busca="", sel=new Map();
+  const h=abrirHoja(`<h3>Agregar ejercicio</h3>
+    <input id="eeBus" placeholder="Buscar… (ej. press, curl, sentadilla)" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px">
+    <div id="eeGr" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px"></div>
+    <div class="card" id="eeLista" style="padding:4px 14px"></div>
+    <button class="btn ghost" id="eePropio">+ Ejercicio que no está en la lista</button>
+    <div style="position:sticky;bottom:0;padding-top:8px;background:var(--bg)"><button class="btn" id="eeOk">Agregar</button></div>`);
+  const q=s=>h.querySelector(s);
+  const chip=(v,t)=>`<button data-g="${v}" style="flex:none;padding:7px 12px;border-radius:99px;font-size:13px;font-weight:600;background:${grupo===v?"var(--pri)":"#fff"};color:${grupo===v?"#fff":"var(--tx)"};border:1px solid var(--line)">${t}</button>`;
+  function pintar(){
+    q("#eeGr").innerHTML=chip("","Todos")+GRUPOS.map(g=>chip(g,g)).join("");
+    q("#eeGr").querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{ grupo=b.dataset.g; pintar(); });
+    const norm=t=>t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+    const lista=EJ.filter(e=>(!grupo||e.g===grupo)&&(!busca||norm(e.n+" "+e.e+" "+e.g).includes(norm(busca))));
+    q("#eeLista").innerHTML=lista.length?lista.map(e=>`<div class="meal" data-id="${e.id}" style="${sel.has(e.id)?"background:var(--pri2);margin:0 -14px;padding:10px 14px":""}">${thumbEj(e.id,48)}
+      <div class="grow"><div class="n" style="white-space:normal">${esc(e.n)}</div><div class="small mut">${e.g} · ${e.e}</div></div>
+      <span style="font-size:22px;color:var(--pri)">${sel.has(e.id)?"✓":"+"}</span></div>`).join(""):`<div class="empty small">Sin resultados.</div>`;
+    q("#eeLista").querySelectorAll("[data-id]").forEach(x=>x.onclick=()=>{ const e=EJ_MAP[x.dataset.id];
+      if(!multi){ cerrarHoja(h); cb([e]); return; }
+      sel.has(e.id)?sel.delete(e.id):sel.set(e.id,e); pintar(); });
+    q("#eeOk").textContent = sel.size ? `Agregar ${sel.size} ejercicio${sel.size>1?"s":""}` : "Agregar";
+  }
+  q("#eeBus").oninput=e=>{ busca=e.target.value; pintar(); };
+  q("#eeOk").onclick=()=>{ if(!sel.size) return toast("Elige al menos un ejercicio"); cerrarHoja(h); cb([...sel.values()]); };
+  q("#eePropio").onclick=()=>{ const n=prompt("Nombre del ejercicio:"); if(!n||!n.trim()) return;
+    const id="propio:"+n.trim(); cerrarHoja(h); cb([{id,n:n.trim()}]); };
+  q("#eeOk").style.display = multi ? "" : "none";
+  pintar();
+}
+
+/* ---------- detalle y progreso de un ejercicio ---------- */
+function historialEj(id){
+  // regresa [{fecha, mejor1rm, series:[...]}] de entrenos terminados, más reciente primero
+  const out=[];
+  SESIONES.filter(s=>s.fin).forEach(s=>{ (s.ejercicios||[]).filter(e=>e.id===id).forEach(e=>{
+    const hechas=(e.series||[]).filter(x=>x.hecho && (+x.reps>0));
+    if(hechas.length) out.push({fecha:s.fecha, inicio:s.inicio, series:hechas, mejor:Math.max(...hechas.map(x=>e1rm(x.kg,x.reps))), maxkg:Math.max(...hechas.map(x=>+x.kg||0))});
+  }); });
+  return out.sort((a,b)=>b.inicio.localeCompare(a.inicio));
+}
+function verEjercicio(id,nombre){
+  const e=EJ_MAP[id]; const n=e?.n||nombre||id.replace(/^propio:/,"");
+  const hist=historialEj(id);
+  const rec=hist.length?Math.max(...hist.map(x=>x.mejor)):0, recKg=hist.length?Math.max(...hist.map(x=>x.maxkg)):0;
+  const pts=[...hist].reverse().map(x=>({fecha:x.fecha,v:r1(x.mejor)}));
+  const h=abrirHoja(`<h3>${esc(n)}</h3>
+    ${e?`<div style="position:relative;background:#fff;border-radius:16px;overflow:hidden;margin-bottom:10px;border:1px solid var(--line)">
+      <img id="veImg" src="${imgEj(id,0)}" style="width:100%;display:block;max-height:280px;object-fit:contain" alt="">
+      <span class="small" style="position:absolute;left:10px;bottom:8px;background:#0008;color:#fff;padding:3px 8px;border-radius:99px" id="veLbl">Inicio</span></div>
+      <div class="small mut" style="margin-bottom:12px">${e.g} · ${e.e}</div>`:""}
+    <div class="card"><div class="grid3">
+      <div class="stat"><b>${rec?r1(rec):"–"}</b><small>1RM estimado (kg)</small></div>
+      <div class="stat"><b>${recKg||"–"}</b><small>máximo levantado</small></div>
+      <div class="stat"><b>${hist.length}</b><small>entrenos</small></div></div>
+      <div style="margin-top:12px">${grafLinea(pts,"v")}</div>
+      <div class="small mut">El 1RM estimado es el peso que podrías levantar 1 vez, calculado con tus series (kg × reps).</div></div>
+    ${hist.length?`<div class="card"><h2>Historial</h2>${hist.slice(0,15).map(x=>`<div class="ing" style="padding:8px 0"><span>${fechaBonita(x.fecha)}</span><span class="small">${x.series.map(s=>`${+s.kg||0}×${s.reps}`).join(" · ")}</span></div>`).join("")}</div>`:""}
+    <button class="btn sec" id="veBack">← Regresar</button>`);
+  h.querySelector("#veBack").onclick=()=>cerrarHoja(h);
+  if(e && e.i>1){ let k=0; const t=setInterval(()=>{ const im=h.querySelector("#veImg"); if(!im){ clearInterval(t); return; } k=1-k; im.src=imgEj(id,k); h.querySelector("#veLbl").textContent=k?"Final":"Inicio"; },1300); }
+}
+
+/* ---------- entrenar ---------- */
+function ultimasSeries(id){ const hst=historialEj(id); return hst[0]?.series||[]; }
+async function empezarSesion(r){
+  const abierta=SESIONES.find(x=>!x.fin);
+  if(abierta){ if(!confirm("Tienes un entreno sin terminar. ¿Lo continúas? (Cancelar = descartarlo y empezar el nuevo)")) {
+      await sb.from("sesiones").delete().eq("id",abierta.id); SESIONES=SESIONES.filter(x=>x.id!==abierta.id); }
+    else return abrirSesion(abierta); }
+  const ejercicios=(r?.ejercicios||[]).map(e=>{
+    const prev=ultimasSeries(e.id);
+    const n=Math.max(1,+e.series||3);
+    return {id:e.id,n:e.n,reps_obj:e.reps,descanso:+e.descanso||90,series:Array.from({length:n},(_,i)=>({kg:prev[i]?.kg??prev[prev.length-1]?.kg??"",reps:"",rir:"",hecho:false}))};
+  });
+  const { data, error } = await sb.from("sesiones").insert({perfil_id:P.id,rutina_id:r?.id||null,nombre:r?.nombre||"Entreno libre",fecha:hoyISO(),ejercicios}).select().single();
+  if(error) return toast("Error: "+error.message);
+  SESIONES.unshift(data); abrirSesion(data);
+}
+
+function guardarSesion(inmediato){
+  clearTimeout(SES_GUARDA);
+  const run=async()=>{ if(!SES) return; const { error } = await sb.from("sesiones").update({ejercicios:SES.ejercicios,nombre:SES.nombre}).eq("id",SES.id); if(error) toast("No se guardó: "+error.message); };
+  if(inmediato) return run(); SES_GUARDA=setTimeout(run,800);
+}
+
+function abrirSesion(s){
+  SES=s; cerrarTodas();
+  const h=abrirHoja(`
+    <div class="row" style="position:sticky;top:-10px;background:var(--bg);z-index:3;padding:6px 0 10px">
+      <div class="grow"><b style="font-size:18px" id="ssNom">${esc(s.nombre)}</b><br><span class="small mut">⏱ <span id="ssCrono">0:00</span> · <span id="ssVol">0</span> kg</span></div>
+      <button class="btn" id="ssFin" style="width:auto;padding:10px 16px;background:var(--ok)">Terminar</button></div>
+    <div id="ssLista"></div>
+    <button class="btn sec" id="ssAdd" style="margin:4px 0 10px">+ Agregar ejercicio</button>
+    <button class="btn ghost" id="ssMin">Minimizar (sigue corriendo)</button>
+    <button class="btn ghost" id="ssDescartar" style="color:var(--bad);font-size:14px">Descartar entreno</button>
+    <div id="ssDesc" class="hidden" style="position:sticky;bottom:0;margin:10px -16px -20px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#1d1d29;color:#fff;display:flex;align-items:center;gap:10px">
+      <div class="grow"><div class="small" style="opacity:.7">Descanso</div><b style="font-size:26px" id="ssDescT">1:30</b></div>
+      <button id="ssDescMenos" style="background:#fff2;color:#fff;border-radius:10px;padding:10px 12px">−15</button>
+      <button id="ssDescMas" style="background:#fff2;color:#fff;border-radius:10px;padding:10px 12px">+15</button>
+      <button id="ssDescX" style="background:#fff;color:#1d1d29;border-radius:10px;padding:10px 14px;font-weight:700">Saltar</button></div>`);
+  h.querySelector(".sheet").style.maxHeight="96vh";
+  const q=x=>h.querySelector(x);
+  clearInterval(CRONO);
+  CRONO=setInterval(()=>{ const c=q("#ssCrono"); if(!c){ clearInterval(CRONO); return; } c.textContent=durTxt((Date.now()-new Date(SES.inicio))/1000); },1000);
+
+  function volumen(){ return SES.ejercicios.reduce((a,e)=>a+(e.series||[]).filter(x=>x.hecho).reduce((b,x)=>b+(+x.kg||0)*(+x.reps||0),0),0); }
+  function pintar(){
+    q("#ssVol").textContent=r0(volumen());
+    q("#ssLista").innerHTML = SES.ejercicios.length ? SES.ejercicios.map((e,i)=>{
+      const prev=ultimasSeries(e.id);
+      return `<div class="card" style="padding:12px">
+        <div class="row" style="margin-bottom:8px"><span data-info="${i}">${thumbEj(e.id,44)}</span>
+          <div class="grow" data-info="${i}"><b style="font-size:15px">${esc(e.n)}</b><div class="small mut">${e.reps_obj?`Objetivo: ${esc(e.reps_obj)} reps · `:""}descanso ${e.descanso||90} s</div></div>
+          <button data-delej="${i}" class="mut" style="padding:6px">✕</button></div>
+        <div style="display:grid;grid-template-columns:24px minmax(0,1.1fr) repeat(3,minmax(0,1fr)) 42px;gap:6px;align-items:center;font-size:12px;color:var(--mut);text-align:center;margin-bottom:4px">
+          <span>#</span><span>Anterior</span><span>kg</span><span>Reps</span><span>RIR</span><span>✓</span></div>
+        ${e.series.map((x,j)=>`<div style="display:grid;grid-template-columns:24px minmax(0,1.1fr) repeat(3,minmax(0,1fr)) 42px;gap:6px;align-items:center;margin-bottom:6px;${x.hecho?"opacity:.75":""}">
+          <b style="text-align:center">${j+1}</b>
+          <span class="small mut" style="text-align:center">${prev[j]?`${+prev[j].kg||0}×${prev[j].reps}`:"–"}</span>
+          <input data-i="${i}" data-j="${j}" data-k="kg" type="number" inputmode="decimal" step="0.5" value="${x.kg}" placeholder="${prev[j]?.kg??""}" style="width:100%;min-width:0;padding:9px 2px;font-size:16px;text-align:center;border:1px solid var(--line);border-radius:10px;background:${x.hecho?"#e3f6ee":"#fff"}">
+          <input data-i="${i}" data-j="${j}" data-k="reps" type="number" inputmode="numeric" value="${x.reps}" placeholder="${prev[j]?.reps??(String(e.reps_obj||"").match(/\d+/)?.[0]||"")}" style="width:100%;min-width:0;padding:9px 2px;font-size:16px;text-align:center;border:1px solid var(--line);border-radius:10px;background:${x.hecho?"#e3f6ee":"#fff"}">
+          <input data-i="${i}" data-j="${j}" data-k="rir" type="number" inputmode="numeric" value="${x.rir}" placeholder="–" style="width:100%;min-width:0;padding:9px 2px;font-size:16px;text-align:center;border:1px solid var(--line);border-radius:10px;background:${x.hecho?"#e3f6ee":"#fff"}">
+          <button data-ok="${i}:${j}" style="height:40px;border-radius:10px;font-size:18px;font-weight:700;background:${x.hecho?"var(--ok)":"var(--line)"};color:${x.hecho?"#fff":"var(--mut)"}">✓</button></div>`).join("")}
+        <div class="btns"><button class="btn ghost" data-addser="${i}" style="padding:8px;font-size:14px">+ Serie</button>
+          ${e.series.length>1?`<button class="btn ghost" data-quitser="${i}" style="padding:8px;font-size:14px;color:var(--mut)">− Serie</button>`:""}</div>
+      </div>`; }).join("") : `<div class="empty">Agrega tu primer ejercicio.</div>`;
+    q("#ssLista").querySelectorAll("input[data-k]").forEach(inp=>inp.oninput=()=>{ SES.ejercicios[+inp.dataset.i].series[+inp.dataset.j][inp.dataset.k]=inp.value; q("#ssVol").textContent=r0(volumen()); guardarSesion(); });
+    q("#ssLista").querySelectorAll("[data-ok]").forEach(b=>b.onclick=()=>{
+      const [i,j]=b.dataset.ok.split(":").map(Number); const e=SES.ejercicios[i], x=e.series[j];
+      if(!x.hecho){ // usa lo sugerido si lo dejó vacío
+        const prev=ultimasSeries(e.id)[j];
+        if(x.kg==="" && prev?.kg!=null) x.kg=prev.kg;
+        if(x.reps===""){ x.reps = prev?.reps ?? (String(e.reps_obj||"").match(/\d+/)?.[0]||""); }
+        if(x.reps===""||+x.reps<=0) return toast("Escribe las repeticiones");
+        x.hecho=true; iniciarDescanso(+e.descanso||90);
+      } else x.hecho=false;
+      guardarSesion(); pintar();
+    });
+    q("#ssLista").querySelectorAll("[data-addser]").forEach(b=>b.onclick=()=>{ const e=SES.ejercicios[+b.dataset.addser]; const u=e.series[e.series.length-1]||{};
+      e.series.push({kg:u.kg??"",reps:"",rir:"",hecho:false}); guardarSesion(); pintar(); });
+    q("#ssLista").querySelectorAll("[data-quitser]").forEach(b=>b.onclick=()=>{ SES.ejercicios[+b.dataset.quitser].series.pop(); guardarSesion(); pintar(); });
+    q("#ssLista").querySelectorAll("[data-delej]").forEach(b=>b.onclick=()=>{ const e=SES.ejercicios[+b.dataset.delej];
+      if(!confirm(`¿Quitar "${e.n}" de este entreno?`)) return; SES.ejercicios.splice(+b.dataset.delej,1); guardarSesion(); pintar(); });
+    q("#ssLista").querySelectorAll("[data-info]").forEach(b=>b.onclick=()=>{ const e=SES.ejercicios[+b.dataset.info]; verEjercicio(e.id,e.n); });
+  }
+  pintar();
+
+  function iniciarDescanso(seg){
+    clearInterval(DESCANSO); let fin=Date.now()+seg*1000; const box=q("#ssDesc"); box.classList.remove("hidden"); box.style.display="flex";
+    const tick=()=>{ const t=q("#ssDescT"); if(!t){ clearInterval(DESCANSO); return; } const r=(fin-Date.now())/1000;
+      if(r<=0){ t.textContent="¡Listo!"; clearInterval(DESCANSO); try{ navigator.vibrate&&navigator.vibrate([300,150,300]); }catch(e){} setTimeout(()=>{ if(q("#ssDesc")) { box.classList.add("hidden"); box.style.display="none"; } },2500); return; }
+      t.textContent=durTxt(r); };
+    tick(); DESCANSO=setInterval(tick,250);
+    q("#ssDescMas").onclick=()=>{ fin+=15000; tick(); }; q("#ssDescMenos").onclick=()=>{ fin-=15000; tick(); };
+    q("#ssDescX").onclick=()=>{ clearInterval(DESCANSO); box.classList.add("hidden"); box.style.display="none"; };
+  }
+  q("#ssDesc").style.display="none";
+
+  q("#ssAdd").onclick=()=>elegirEjercicio(sel=>{ sel.forEach(e=>{ const prev=ultimasSeries(e.id);
+    SES.ejercicios.push({id:e.id,n:e.n,reps_obj:"",descanso:90,series:Array.from({length:Math.max(3,prev.length)},(_,i)=>({kg:prev[i]?.kg??"",reps:"",rir:"",hecho:false}))}); });
+    guardarSesion(); pintar(); });
+  q("#ssMin").onclick=async()=>{ await guardarSesion(true); clearInterval(DESCANSO); cerrarHoja(h); SES=null; cargarGym(); };
+  q("#ssDescartar").onclick=async()=>{ if(!confirm("¿Descartar este entreno? No se guardará nada.")) return;
+    clearInterval(CRONO); clearInterval(DESCANSO); await sb.from("sesiones").delete().eq("id",SES.id); SES=null; cerrarTodas(); toast("Entreno descartado"); cargarGym(); };
+  q("#ssFin").onclick=async()=>{
+    const hechas=SES.ejercicios.reduce((a,e)=>a+e.series.filter(x=>x.hecho).length,0);
+    if(!hechas){ if(!confirm("No marcaste ninguna serie como hecha. ¿Terminar de todos modos?")) return; }
+    // quita series no hechas y ejercicios vacíos
+    SES.ejercicios=SES.ejercicios.map(e=>({...e,series:e.series.filter(x=>x.hecho)})).filter(e=>e.series.length);
+    const fin=new Date(), horas=(fin-new Date(SES.inicio))/3.6e6;
+    const kcal=Math.round(5*(+P.peso_kg||75)*Math.min(horas,3)); // MET ~5 para pesas
+    const vol=volumen();
+    const { error } = await sb.from("sesiones").update({ejercicios:SES.ejercicios,fin:fin.toISOString(),volumen:vol,kcal}).eq("id",SES.id);
+    if(error) return toast("Error: "+error.message);
+    clearInterval(CRONO); clearInterval(DESCANSO);
+    const id=SES.id; SES=null; cerrarTodas(); await cargarGym();
+    const s=SESIONES.find(x=>x.id===id); if(s) verSesion(s,true);
+  };
+}
+
+/* ---------- ver un entreno terminado ---------- */
+function verSesion(s,recien){
+  const dur=(new Date(s.fin)-new Date(s.inicio))/1000;
+  // récords: compara contra entrenos anteriores a esta sesión
+  const previos=SESIONES.filter(x=>x.fin && x.id!==s.id && x.inicio<s.inicio);
+  const records=[];
+  (s.ejercicios||[]).forEach(e=>{
+    const mejor=Math.max(0,...(e.series||[]).map(x=>e1rm(x.kg,x.reps)));
+    let antes=0; previos.forEach(p=>(p.ejercicios||[]).filter(z=>z.id===e.id).forEach(z=>(z.series||[]).forEach(x=>{ antes=Math.max(antes,e1rm(x.kg,x.reps)); })));
+    if(mejor>0 && antes>0 && mejor>antes+0.1) records.push(e.n);
+  });
+  const h=abrirHoja(`<h3>${recien?"¡Entreno terminado! 💪":esc(s.nombre)}</h3>
+    ${recien?`<div class="small mut" style="margin-top:-6px;margin-bottom:10px">${esc(s.nombre)}</div>`:`<div class="small mut" style="margin-top:-6px;margin-bottom:10px">${fechaBonita(s.fecha)}</div>`}
+    <div class="card"><div class="grid3">
+      <div class="stat"><b>${durTxt(dur)}</b><small>duración</small></div>
+      <div class="stat"><b>${r0(s.volumen)}</b><small>kg levantados</small></div>
+      <div class="stat"><b>≈${r0(s.kcal)}</b><small>kcal (estimado)</small></div></div>
+      ${records.length?`<div style="margin-top:12px;background:#fff3dc;color:#8a5200;border-radius:12px;padding:10px 12px;font-size:14px">🏆 Nuevo récord en: <b>${records.map(esc).join(", ")}</b></div>`:""}</div>
+    <div class="card">${(s.ejercicios||[]).map(e=>`<div data-ej="${esc(e.id)}" style="padding:8px 0;border-top:1px solid var(--line)"><div class="row">${thumbEj(e.id,36)}<b class="grow" style="font-size:14px">${esc(e.n)}</b></div>
+      <div class="small mut" style="margin:4px 0 0 46px">${(e.series||[]).map(x=>`${+x.kg||0} kg × ${x.reps}${x.rir!==""&&x.rir!=null?` (RIR ${x.rir})`:""}`).join(" · ")}</div></div>`).join("")||`<div class="empty small">Sin series registradas.</div>`}</div>
+    <button class="btn" id="vsOk">${recien?"Listo":"← Regresar"}</button>
+    ${!recien?`<button class="btn ghost" id="vsDel" style="margin-top:12px;color:var(--bad);font-size:14px">Borrar este entreno</button>`:""}`);
+  h.querySelectorAll("[data-ej]").forEach(x=>x.onclick=()=>verEjercicio(x.dataset.ej));
+  h.querySelector("#vsOk").onclick=()=>cerrarHoja(h);
+  const d=h.querySelector("#vsDel"); if(d) d.onclick=async()=>{ if(!confirm("¿Borrar este entreno del historial?")) return;
+    const { error }=await sb.from("sesiones").delete().eq("id",s.id); if(error) return toast(error.message); cerrarHoja(h); toast("Entreno borrado"); cargarGym(); };
+}
+
 /* ---------- arranque ---------- */
 document.querySelectorAll("nav.tabs button[data-t]").forEach(b=>b.onclick=()=>tab(b.dataset.t));
+$("#bVerHist").onclick=()=>tab("tHist");
 sb.auth.onAuthStateChange((ev)=>{ if(ev==="SIGNED_OUT"){ USER=null; vista("vLogin"); } });
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 iniciar();
