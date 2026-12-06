@@ -177,6 +177,7 @@ function listaQueToca(){
 
 async function reportarAhora(){
   if (!player || !player.getVideoData) return;
+  if (especialSonando) return;   // mientras suena un video propio, el título "🎂 ..." se queda (así el celular muestra "Cortar")
   const d = player.getVideoData() || {};
   let pl = [], idx = -1;
   try { pl = player.getPlaylist() || []; idx = player.getPlaylistIndex(); } catch(e){}
@@ -399,7 +400,7 @@ async function ponerEspecial(url, titulo){
   requestAnimationFrame(() => v.classList.add("ver"));
   $("video").classList.remove("apagado");
   ultimoReporte = "";
-  sb.from("amb_estado").update({ ahora_titulo: "🎂 " + (titulo || "Video especial"), ahora_video_id: null, ahora_es_pedida: true }).eq("id", 1);
+  sb.from("amb_estado").update({ ahora_titulo: "🎂 " + (titulo || "Video especial"), ahora_video_id: null, ahora_es_pedida: true }).eq("id", 1).then(() => {});
 }
 async function terminarEspecial(){
   if (!especialSonando) return;
