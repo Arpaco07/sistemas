@@ -165,13 +165,14 @@
 
   <!-- ===================== MÚSICA ===================== -->
   <section class="vista activa" id="v-musica">
-    <button id="btnCortarMan" class="cortar" style="display:none" onclick="cortarMananitas()">⏹ Cortar Las Mañanitas</button>
+    <button id="btnCortarMan" class="cortar" style="display:none" onclick="cortarMananitas()">⏹ Cortar y regresar a la música</button>
     <button id="btnMan" class="mantener">
       <span class="relleno"></span>
       <span class="txt">🎂 Mañanitas</span>
       <span class="sub">Mantén apretado 2 segundos</span>
     </button>
-    <div class="chips" id="manVersion" style="display:none"></div>
+    <div class="muted" style="margin:8px 4px 4px;font-size:12px;text-align:center">¿Cuál va?</div>
+    <div class="chips" id="manVersion"></div>
     <div class="muted" style="margin:6px 4px 0;font-size:12px;text-align:center">En la compu: deja apretado el clic del mouse 2 segundos. Cortan lo que suena y al terminar regresa a la misma canción. Para pararlas antes, toca "Cortar" o Siguiente.</div>
 
     <h2>Pedir una canción</h2>
@@ -407,6 +408,7 @@ async function cargarPedidas(){
 // Versiones: la de siempre (video propio) y otras de YouTube. "Sorpresa" va rotando una distinta cada vez.
 const MANANITAS = [
   { n: "Las de siempre", video: "./videos/mananitas.mp4" },
+  { n: "Se me tenías (Los Pares)", video: "./videos/se-me-tenias.mp4", titulo: "Se me tenías · Cumpleaños Los Pares" },
   // Candidatas de YouTube en espera de que Arturo las apruebe (6-dic-2026). Para activar una, quitar el // y mostrar #manVersion:
   // { n: "Pedro Infante", v: "a1Q6Zg8LPM4" }, { n: "Vicente Fernández", v: "NpGVJCOWybs" }, { n: "Mariachi", v: "7gYcjAifYzI" },
   // { n: "Alex Marín", v: "topU021gSi8" }, { n: "Banda", v: "OlqShlxARGI" }, { n: "Norteña", v: "zPrCT1SQtDw" },
@@ -415,22 +417,22 @@ const MANANITAS = [
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch(e){ return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
 function pintarVersiones(){
-  const sel = lsGet("manVersion", "sorpresa");
+  const sel = lsGet("manVersion", "0");
   $("manVersion").innerHTML = [`<button data-v="sorpresa" class="${sel === "sorpresa" ? "sel" : ""}">🎲 Sorpresa</button>`]
     .concat(MANANITAS.map((m, i) => `<button data-v="${i}" class="${sel === String(i) ? "sel" : ""}">${m.n}</button>`)).join("");
   $("manVersion").querySelectorAll("button").forEach(b => b.onclick = () => { lsSet("manVersion", b.dataset.v); pintarVersiones(); });
 }
 async function mananitas(){
-  const sel = MANANITAS.length > 1 ? lsGet("manVersion", "sorpresa") : "0";
+  const sel = MANANITAS.length > 1 ? lsGet("manVersion", "0") : "0";
   let i;
   if (sel === "sorpresa"){ i = (Number(lsGet("manRota", "0")) + 1) % MANANITAS.length; lsSet("manRota", String(i)); }
   else i = Number(sel) || 0;
   const m = MANANITAS[i];
-  if (m.video) await orden("video_especial", { url: m.video, titulo: "Las Mañanitas" });
+  if (m.video) await orden("video_especial", { url: m.video, titulo: m.titulo || "Las Mañanitas" });
   else await orden("mananitas_yt", { v: m.v, titulo: "Las Mañanitas · " + m.n });
   toast("🎂 ¡Van las Mañanitas!");
 }
-function cortarMananitas(){ orden("siguiente"); toast("Cortando Las Mañanitas"); }
+function cortarMananitas(){ orden("siguiente"); toast("Cortando, regresa la música"); }
 // Mantener apretado 2 s para que no se active por accidente al mover el volumen o hacer scroll
 (function(){
   const b = $("btnMan"); let t = null, x0 = 0, y0 = 0;
