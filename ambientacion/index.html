@@ -171,7 +171,7 @@
       <span class="txt">🎂 Mañanitas</span>
       <span class="sub">Mantén apretado 2 segundos</span>
     </button>
-    <div class="muted" style="margin:8px 4px 4px;font-size:12px;text-align:center">¿Cuál va?</div>
+    <div class="muted" id="manCual" style="margin:8px 4px 4px;font-size:12px;text-align:center;display:none">¿Cuál va?</div>
     <div class="chips" id="manVersion"></div>
     <div class="muted" style="margin:6px 4px 0;font-size:12px;text-align:center">En la compu: deja apretado el clic del mouse 2 segundos. Cortan lo que suena y al terminar regresa a la misma canción. Para pararlas antes, toca "Cortar" o Siguiente.</div>
 
@@ -408,7 +408,6 @@ async function cargarPedidas(){
 // Versiones: la de siempre (video propio) y otras de YouTube. "Sorpresa" va rotando una distinta cada vez.
 const MANANITAS = [
   { n: "Las de siempre", video: "./videos/mananitas.mp4" },
-  { n: "Se me tenías (Los Pares)", video: "./videos/se-me-tenias.mp4", titulo: "Se me tenías · Cumpleaños Los Pares" },
   // Candidatas de YouTube en espera de que Arturo las apruebe (6-dic-2026). Para activar una, quitar el // y mostrar #manVersion:
   // { n: "Pedro Infante", v: "a1Q6Zg8LPM4" }, { n: "Vicente Fernández", v: "NpGVJCOWybs" }, { n: "Mariachi", v: "7gYcjAifYzI" },
   // { n: "Alex Marín", v: "topU021gSi8" }, { n: "Banda", v: "OlqShlxARGI" }, { n: "Norteña", v: "zPrCT1SQtDw" },
@@ -417,6 +416,10 @@ const MANANITAS = [
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch(e){ return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
 function pintarVersiones(){
+  // Con una sola versión no se muestra el selector
+  const varias = MANANITAS.length > 1;
+  $("manCual").style.display = varias ? "" : "none";
+  $("manVersion").style.display = varias ? "" : "none";
   const sel = lsGet("manVersion", "0");
   $("manVersion").innerHTML = [`<button data-v="sorpresa" class="${sel === "sorpresa" ? "sel" : ""}">🎲 Sorpresa</button>`]
     .concat(MANANITAS.map((m, i) => `<button data-v="${i}" class="${sel === String(i) ? "sel" : ""}">${m.n}</button>`)).join("");
