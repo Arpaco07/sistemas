@@ -202,7 +202,7 @@ async function reportarAhora(){
     cola = { lista: listaActual.id, nombre: listaActual.nombre, total: pl.length, brincadas: omitidos.size, anteriores, actual, siguientes };
   }
   await sb.from("amb_estado").update({
-    ahora_titulo: d.title || null, ahora_video_id: d.video_id,
+    ahora_titulo: (pedidaActual && pedidaActual.volver ? "🎂 " : "") + (d.title || "") || null, ahora_video_id: d.video_id,
     ahora_es_pedida: modo === "pedida", pantalla_latido: new Date().toISOString(), cola
   }).eq("id",1);
   if (modo === "pedida" && pedidaActual && !pedidaActual.titulo && d.title){
@@ -341,6 +341,7 @@ function alCambiarEstado(ev){
   const s = ev.data;
   if (s === YT.PlayerState.PLAYING){
     erroresSeguidos = 0;
+    if (segundoGuardado != null && modo === "lista"){ const t = segundoGuardado; segundoGuardado = null; if (t > 5) player.seekTo(t, true); }
     $("aviso").style.display = "none";
     quitarSubtitulos();
     if (barajarAlCargar){
@@ -517,26 +518,30 @@ async function siguientePedida(){
   return data && data[0] || null;
 }
 
+let segundoGuardado = null;   // Mañanitas de YouTube: regresar a la misma canción en el mismo segundo
 async function ponerPedida(p, conFundido){
   if (conFundido) await fundirSalida();
   if (modo === "lista"){
     try { indiceGuardado = player.getPlaylistIndex(); } catch(e){ indiceGuardado = 0; }
+    if (p.volver){ try { segundoGuardado = Math.max(0, player.getCurrentTime() - 3); } catch(e){ segundoGuardado = null; } }
   }
   modo = "pedida";
   pedidaActual = p;
-  await sb.from("amb_pedida").update({ estado: "sonando" }).eq("id", p.id);
+  if (p.id) await sb.from("amb_pedida").update({ estado: "sonando" }).eq("id", p.id);
   player.loadVideoById(p.video_id);
   fundirEntrada();
 }
 
 async function terminarPedida(){
-  if (pedidaActual) await sb.from("amb_pedida").update({ estado: "hecha" }).eq("id", pedidaActual.id);
+  const eraMananitas = !!(pedidaActual && pedidaActual.volver);
+  if (pedidaActual && pedidaActual.id) await sb.from("amb_pedida").update({ estado: "hecha" }).eq("id", pedidaActual.id);
   pedidaActual = null;
   const otra = await siguientePedida();
   if (otra){ ponerPedida(otra, false); return; }
-  // Regresa sola a la lista donde se quedó
+  // Regresa sola a la lista donde se quedó (después de Las Mañanitas, a la misma canción)
   const lista = listaPendiente || listaActual || listaQueToca();
-  const vuelveA = listaPendiente ? null : (indiceGuardado + 1);
+  const vuelveA = listaPendiente ? null : (indiceGuardado + (eraMananitas ? 0 : 1));
+  if (!eraMananitas || listaPendiente) segundoGuardado = null;
   listaPendiente = null;
   $("video").classList.add("apagado");
   cambiando = true;
@@ -644,6 +649,9 @@ async function ejecutar(c){
     case "play":  player.playVideo(); break;
     case "volumen":
       estado.volumen = d.v; if (!cambiando) player.setVolume(volumenObjetivo()); break;
+    case "mananitas_yt":
+      if (d.v) ponerPedida({ id: null, video_id: d.v, titulo: d.titulo || "Las Mañanitas", volver: true }, true);
+      break;
     case "pedida_ya": {
       const { data } = await sb.from("amb_pedida").select("*").eq("id", d.id).single();
       if (data && data.estado === "espera") ponerPedida(data, true);

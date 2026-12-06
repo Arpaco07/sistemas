@@ -35,6 +35,16 @@
   button:active{transform:translateY(1px)}
   button.oro{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft)}
   button.lleno{background:var(--gold);color:#111;border-color:var(--gold)}
+  button.mantener{position:relative;overflow:hidden;width:100%;margin-top:22px;padding:14px;flex-direction:column;gap:2px;border:1px solid var(--gold);background:#0a0a0c;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+  button.mantener .relleno{position:absolute;inset:0;width:0;background:var(--gold);opacity:.9;transition:none}
+  button.mantener.apretado .relleno{width:100%;transition:width 2s linear}
+  button.mantener .txt{position:relative;font-size:18px;font-weight:700}
+  button.mantener .sub{position:relative;font-size:12px;color:var(--muted)}
+  button.mantener.apretado .txt,button.mantener.apretado .sub{color:#111}
+  button.cortar{width:100%;margin-top:22px;padding:18px;font-size:18px;font-weight:700;background:#b3261e;border-color:#b3261e;color:#fff}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+  .chips button{padding:7px 11px;font-size:12px;border-radius:999px}
+  .chips button.sel{border-color:var(--gold);background:var(--gold-soft);color:var(--ink)}
   button.chico{padding:8px 11px;font-size:13px;border-radius:10px}
   button.peligro{color:var(--mal)}
   button[disabled]{opacity:.45}
@@ -155,8 +165,15 @@
 
   <!-- ===================== MÚSICA ===================== -->
   <section class="vista activa" id="v-musica">
-    <button class="lleno" style="width:100%;margin-top:22px;padding:18px;font-size:18px" onclick="mananitas()">🎂 Mañanitas</button>
-    <div class="muted" style="margin:6px 4px 0;font-size:12px;text-align:center">Corta lo que suena, pone Las Mañanitas y regresa a la misma canción donde iba.</div>
+    <button id="btnCortarMan" class="cortar" style="display:none" onclick="cortarMananitas()">⏹ Cortar Las Mañanitas</button>
+    <button id="btnMan" class="mantener">
+      <span class="relleno"></span>
+      <span class="txt">🎂 Mañanitas</span>
+      <span class="sub">Mantén apretado 2 segundos</span>
+    </button>
+    <div class="muted" style="margin:8px 4px 4px;font-size:12px;text-align:center">¿Cuáles van?</div>
+    <div class="chips" id="manVersion"></div>
+    <div class="muted" style="margin:6px 4px 0;font-size:12px;text-align:center">Cortan lo que suena y al terminar regresa a la misma canción. Para pararlas antes, toca "Cortar" o Siguiente.</div>
 
     <h2>Pedir una canción</h2>
     <div class="panel">
@@ -388,10 +405,51 @@ async function cargarPedidas(){
 }
 
 // ---------- Mañanitas ----------
-async function mananitas(){
-  await orden("video_especial", { url: "./videos/mananitas.mp4", titulo: "Las Mañanitas" });
-  toast("🎂 ¡Van las Mañanitas!");
+// Versiones: la de siempre (video propio) y otras de YouTube. "Sorpresa" va rotando una distinta cada vez.
+const MANANITAS = [
+  { n: "Las de siempre", video: "./videos/mananitas.mp4" },
+  { n: "Pedro Infante", v: "a1Q6Zg8LPM4" },
+  { n: "Vicente Fernández", v: "NpGVJCOWybs" },
+  { n: "Mariachi", v: "7gYcjAifYzI" },
+  { n: "Alex Marín", v: "topU021gSi8" },
+  { n: "Banda", v: "OlqShlxARGI" },
+  { n: "Norteña", v: "zPrCT1SQtDw" },
+  { n: "Cumbia", v: "wTF3iuD40Mg" },
+  { n: "El Komander", v: "2gs1_94kfcs" },
+];
+const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch(e){ return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
+function pintarVersiones(){
+  const sel = lsGet("manVersion", "sorpresa");
+  $("manVersion").innerHTML = [`<button data-v="sorpresa" class="${sel === "sorpresa" ? "sel" : ""}">🎲 Sorpresa</button>`]
+    .concat(MANANITAS.map((m, i) => `<button data-v="${i}" class="${sel === String(i) ? "sel" : ""}">${m.n}</button>`)).join("");
+  $("manVersion").querySelectorAll("button").forEach(b => b.onclick = () => { lsSet("manVersion", b.dataset.v); pintarVersiones(); });
 }
+async function mananitas(){
+  const sel = lsGet("manVersion", "sorpresa");
+  let i;
+  if (sel === "sorpresa"){ i = (Number(lsGet("manRota", "0")) + 1) % MANANITAS.length; lsSet("manRota", String(i)); }
+  else i = Number(sel) || 0;
+  const m = MANANITAS[i];
+  if (m.video) await orden("video_especial", { url: m.video, titulo: "Las Mañanitas" });
+  else await orden("mananitas_yt", { v: m.v, titulo: "Las Mañanitas · " + m.n });
+  toast("🎂 ¡Van las Mañanitas! (" + m.n + ")");
+}
+function cortarMananitas(){ orden("siguiente"); toast("Cortando Las Mañanitas"); }
+// Mantener apretado 2 s para que no se active por accidente al mover el volumen o hacer scroll
+(function(){
+  const b = $("btnMan"); let t = null, x0 = 0, y0 = 0;
+  const soltar = () => { clearTimeout(t); t = null; b.classList.remove("apretado"); };
+  b.addEventListener("pointerdown", e => {
+    x0 = e.clientX; y0 = e.clientY; b.classList.add("apretado");
+    t = setTimeout(() => { soltar(); if (navigator.vibrate) navigator.vibrate(80); mananitas(); }, 2000);
+  });
+  b.addEventListener("pointermove", e => { if (t && (Math.abs(e.clientX - x0) > 12 || Math.abs(e.clientY - y0) > 12)) soltar(); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, soltar));
+  b.addEventListener("click", e => { e.preventDefault(); if (!t) toast("Mantén apretado 2 segundos para ponerlas"); });
+  b.addEventListener("contextmenu", e => e.preventDefault());
+  pintarVersiones();
+})();
 
 // ---------- Lo que sigue ----------
 const titulos = (() => { try { return JSON.parse(localStorage.getItem("titulos") || "{}"); } catch(e){ return {}; } })();
@@ -594,6 +652,9 @@ $("volumen").onchange = e => { estado.volumen = Number(e.target.value); orden("v
 
 function pintarEstado(){
   const e = estado;
+  const suenanMan = /^🎂/.test(e.ahora_titulo || "");
+  $("btnCortarMan").style.display = suenanMan ? "" : "none";
+  $("btnMan").style.display = suenanMan ? "none" : "";
   $("autoHorario").checked = !!e.auto_horario;
   $("promoVisible").checked = e.promo_visible !== false;
   $("logoVisible").checked = e.logo_visible !== false;
