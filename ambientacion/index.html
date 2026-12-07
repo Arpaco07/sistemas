@@ -331,7 +331,10 @@ function idDeLista(txt){
   const m = String(txt || "").match(/[?&]list=([A-Za-z0-9_-]+)/);
   if (m) return m[1];
   txt = String(txt || "").trim();
-  return /^(PL|OL|RD|UU|FL|LL)[A-Za-z0-9_-]{8,}$/.test(txt) ? txt : null;
+  if (/^(PL|OL|RD|UU|FL|LL)[A-Za-z0-9_-]{8,}$/.test(txt)) return txt;
+  // Varias canciones sueltas (links o claves de video separados por coma o espacio) = lista armada
+  const partes = txt.split(/[\s,]+/).map(idDeVideo).filter(Boolean);
+  return partes.length >= 2 ? partes.join(",") : null;
 }
 async function tituloDe(videoId){
   try {
@@ -705,6 +708,16 @@ sb.channel("control")
 (async function(){
   await cargarEstado();
   await Promise.all([cargarListas(), cargarPromos(), cargarPedidas()]);
+  // Link listo para agregar una lista: index.html?nombre=...&lista=id1,id2,...
+  const q = new URLSearchParams(location.search);
+  if (q.get("lista")){
+    $("listaNombre").value = q.get("nombre") || "";
+    $("listaLink").value = q.get("lista");
+    const d = $("listaLink").closest("details"); d.open = true;
+    setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+    history.replaceState(null, "", location.pathname);
+    toast("Revisa y toca Guardar lista");
+  }
   setInterval(cargarEstado, 10000);
   setInterval(pintarConexion, 15000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ cargarEstado(); cargarPedidas(); } });
