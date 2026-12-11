@@ -167,7 +167,7 @@ function llave(): string | null {
   return null;
 }
 
-async function gemini(parts: unknown[], schema: unknown, sistema: string = GUIA, espera = 30000) {
+async function gemini(parts: unknown[], schema: unknown, sistema: string = GUIA, espera = 30000, cuidadoso = false) {
   const key = llave();
   if (!key) {
     const vistos = Object.keys(Deno.env.toObject()).filter((k) => /gemini|api|key|google|calor/i.test(k) && !k.startsWith("SUPABASE_"));
@@ -184,7 +184,7 @@ async function gemini(parts: unknown[], schema: unknown, sistema: string = GUIA,
       const resta = 120000 - (Date.now() - inicio);
       if (resta < 8000) throw new Error("La IA tardó demasiado, intenta otra vez. " + ultimoError);
       const generationConfig: Record<string, unknown> = { temperature: 0.2, responseMimeType: "application/json", responseSchema: schema };
-      if (pensar) generationConfig.thinkingConfig = m.startsWith("gemini-2") ? { thinkingBudget: 0 } : { thinkingLevel: "low" };
+      if (pensar) generationConfig.thinkingConfig = m.startsWith("gemini-2") ? { thinkingBudget: cuidadoso ? 4096 : 0 } : { thinkingLevel: cuidadoso ? "medium" : "low" };
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), Math.min(espera, resta - 3000));
       const t0 = Date.now();
@@ -274,13 +274,18 @@ Agrupa la información en registros:
 - "estudio": otro documento médico (análisis de laboratorio, etc.).
 - "otro": si no tiene que ver con salud.
 Si dice "Hoy" usa ${hoy}; si dice "Ayer", el día anterior. Si la fecha no aparece, deja fecha en null.
-En "imagenes" pon los números de los archivos que usaste para cada registro.`,
+En "imagenes" pon los números de los archivos que usaste para cada registro.
+
+Cómo se llama cada dato en Samsung Health (búscalos todos, pueden venir en distintas capturas de la misma noche o del mismo día):
+- Sueño: "Puntuación del sueño" → puntuacion_sueno; "Tiempo en la cama" (ej. 6 h 57 min, 11:50 p.m. - 6:47 a.m.) → tiempo_cama_min; "Horas de sueño" → horas_sueno_min y su horario → hora_dormir / hora_despertar; "Tiempo de sueño real" → sueno_real_min; "Eficiencia del sueño" → eficiencia_pct; "Latencia del sueño" → latencia_min; fases "Despierto / REM / Ligero / Profundo" → despierto_min / rem_min / ligero_min / profundo_min; "Frecuencia cardiaca durante el sueño" (promedio) → fc_sueno_ppm; "Variabilidad de la frecuencia cardiaca durante el sueño" (ms) → vfc_ms; "Frecuencia respiratoria durante el sueño" → resp_min; "Oxígeno en la sangre" → spo2_prom (si dice "No hay datos", null); "Temperatura de la piel" → temp_piel_dif; "Ronquido" → ronquidos_min; "Puntuación energía" → puntuacion_energia.
+- Actividad diaria: "Pasos" → pasos; "Tiempo de actividad" → tiempo_actividad_min; "Calorías de la actividad" → kcal_actividad; "Total de calorías quemadas" → kcal_total; "Distancia durante la actividad" → distancia_km; "Pisos" → pisos; "Tiempo de ejercicio" → tiempo_ejercicio_min; "Tiempo de actividad con ritmo cardiaco elevado" → min_fc_elevada; "Calorías del ejercicio" → kcal_ejercicio. Las metas (ej. "/6,000") NO son el dato.
+Revisa cada archivo completo, de arriba abajo, antes de responder. No dejes en null un dato que sí aparece.`,
       }];
       archivos.forEach((a: { data: string; mime?: string }, i: number) => {
         parts.push({ text: `Archivo ${i + 1}:` });
         parts.push({ inline_data: { mime_type: a.mime || "image/jpeg", data: a.data } });
       });
-      const out = await gemini(parts, ESQUEMA_SALUD, GUIA_SALUD, 60000);
+      const out = await gemini(parts, ESQUEMA_SALUD, GUIA_SALUD, 55000, true);
       return json(out);
     }
 

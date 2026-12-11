@@ -1603,7 +1603,7 @@ function aBase64(file){
 async function subirSalud(files){
   if(!files.length) return;
   if(files.length>12){ toast("Máximo 12 archivos a la vez; tomé los primeros 12",4000); files=files.slice(0,12); }
-  const h=abrirHoja(`<h3>Leyendo tus reportes…</h3><div class="spin"></div><p class="mut" style="text-align:center">La IA está sacando los datos de ${files.length} archivo${files.length>1?"s":""}. Tarda de 20 a 60 segundos, no cierres.</p>`);
+  const h=abrirHoja(`<h3>Leyendo tus reportes…</h3><div class="spin"></div><p class="mut" style="text-align:center">La IA está sacando los datos de ${files.length} archivo${files.length>1?"s":""}. Tarda de 30 a 90 segundos, no cierres.</p>`);
   try{
     const arch=[];
     for(const f of files){
@@ -1629,7 +1629,7 @@ function revisarSalud(regs,arch){
   if(!vals.length && !basc.length){ toast(otros?"Esas imágenes no parecen de salud":"No encontré datos en esos archivos",4500); return; }
   const h=abrirHoja(`
     <h3>Revisa y guarda</h3>
-    <div class="small mut" style="margin:-6px 0 12px">Esto encontró la IA. Corrige lo que haga falta y guarda.${otros?` (${otros} archivo${otros>1?"s":""} no era${otros>1?"n":""} de salud y lo${otros>1?"s":""} ignoré.)`:""}</div>
+    <div class="small mut" style="margin:-6px 0 12px">Esto encontró la IA. Corrige lo que haga falta y guarda. Los cuadros vacíos son datos que no aparecieron en tus capturas (por ejemplo, el oxígeno si el reloj no lo midió); si los tienes, puedes llenarlos a mano.${otros?` (${otros} archivo${otros>1?"s":""} no era${otros>1?"n":""} de salud y lo${otros>1?"s":""} ignoré.)`:""}</div>
     ${vals.map((r,i)=>`
       <div class="card" data-reg="${i}">
         <div class="row" style="margin-bottom:10px"><span style="font-size:22px">${T_SAL[r.tipo][1]}</span><b class="grow">${T_SAL[r.tipo][0]}</b>
