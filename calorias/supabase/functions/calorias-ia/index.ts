@@ -1,6 +1,7 @@
 // =====================================================
 // Calorías Familia — función "calorias-ia"
 // Recibe la foto (o la descripción) del platillo y le pregunta a Gemini.
+// También lee capturas/PDF de salud (sueño, actividad, ECG).
 // La llave NUNCA va aquí: se guarda como secreto GEMINI_API_KEY en
 // Supabase > Edge Functions > Secrets. (Opcional: GEMINI_MODEL)
 // =====================================================
@@ -10,8 +11,6 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
-const MODELO = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash";
 
 const ESQUEMA_PLATILLO = {
   type: "OBJECT",
@@ -77,6 +76,80 @@ const ESQUEMA_BASCULA = {
   required: ["es_bascula", "peso_kg"],
 };
 
+const S = (d: string) => ({ type: "STRING", nullable: true, description: d });
+const ESQUEMA_SALUD = {
+  type: "OBJECT",
+  properties: {
+    registros: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          tipo: { type: "STRING", enum: ["sueno", "actividad", "ejercicio", "ecg", "bascula", "estudio", "otro"] },
+          imagenes: { type: "ARRAY", items: { type: "INTEGER" }, description: "Números (desde 1) de los archivos que usaste para este registro" },
+          fecha: S("Fecha YYYY-MM-DD a la que corresponde"),
+          resumen: S("Una frase corta en español con lo más importante"),
+          // sueño
+          puntuacion_sueno: N("Puntuación del sueño (0-100)"),
+          puntuacion_energia: N("Puntuación de energía (0-100)"),
+          hora_dormir: S("Hora en que se durmió, HH:MM en 24 h"),
+          hora_despertar: S("Hora en que despertó, HH:MM en 24 h"),
+          tiempo_cama_min: N("Tiempo en la cama, en minutos"),
+          horas_sueno_min: N("Horas de sueño (de dormirse a despertar), en minutos"),
+          sueno_real_min: N("Tiempo de sueño real, en minutos"),
+          eficiencia_pct: N("Eficiencia del sueño en %"),
+          latencia_min: N("Latencia del sueño en minutos"),
+          despierto_min: N("Fase despierto, minutos"),
+          rem_min: N("Fase REM, minutos"),
+          ligero_min: N("Fase ligero, minutos"),
+          profundo_min: N("Fase profundo, minutos"),
+          fc_sueno_ppm: N("Frecuencia cardiaca promedio durante el sueño, ppm"),
+          vfc_ms: N("Variabilidad de la frecuencia cardiaca (VFC/HRV) durante el sueño, ms"),
+          resp_min: N("Frecuencia respiratoria durante el sueño, respiraciones por minuto"),
+          spo2_prom: N("Oxígeno en sangre promedio durante el sueño, %"),
+          spo2_min: N("Oxígeno en sangre mínimo durante el sueño, %"),
+          temp_piel_dif: N("Temperatura de la piel al dormir, diferencia contra la referencia en °C"),
+          ronquidos_min: N("Tiempo roncando en minutos"),
+          // actividad del día
+          pasos: N("Pasos del día"),
+          tiempo_actividad_min: N("Tiempo de actividad del día, minutos"),
+          kcal_actividad: N("Calorías de la actividad, kcal"),
+          kcal_total: N("Total de calorías quemadas del día, kcal"),
+          distancia_km: N("Distancia durante la actividad del día, km"),
+          pisos: N("Pisos subidos"),
+          tiempo_ejercicio_min: N("Tiempo de ejercicio del día, minutos"),
+          min_fc_elevada: N("Tiempo de actividad con ritmo cardiaco elevado, minutos"),
+          kcal_ejercicio: N("Calorías del ejercicio del día, kcal"),
+          fc_reposo_ppm: N("Frecuencia cardiaca en reposo, ppm"),
+          // un entrenamiento
+          ej_tipo: S("Tipo de entrenamiento, ej. Caminata, Pesas, Caminadora, Remo"),
+          ej_hora: S("Hora de inicio del entrenamiento HH:MM en 24 h"),
+          ej_duracion_min: N("Duración del entrenamiento en minutos (con decimales si trae segundos)"),
+          ej_kcal: N("Calorías del entrenamiento"),
+          ej_distancia_km: N("Distancia del entrenamiento en km"),
+          ej_fc_prom: N("Ritmo cardiaco promedio del entrenamiento"),
+          ej_fc_max: N("Ritmo cardiaco máximo del entrenamiento"),
+          ej_automatico: { type: "BOOLEAN", nullable: true, description: "true si dice (automático)" },
+          // electrocardiograma
+          ecg_resultado: S("Resultado del ECG tal como aparece, ej. Ritmo sinusal"),
+          ecg_fc_ppm: N("Frecuencia cardiaca promedio del ECG, ppm"),
+          ecg_hora: S("Hora del registro del ECG, HH:MM en 24 h"),
+          ecg_sintomas: S("Síntomas informados"),
+          // otro estudio
+          estudio_nombre: S("Nombre del estudio o análisis, si es otro documento médico"),
+        },
+        required: ["tipo", "imagenes"],
+      },
+    },
+  },
+  required: ["registros"],
+};
+
+const GUIA_SALUD = `Lees capturas de pantalla de Samsung Health (teléfono o reloj Galaxy Watch), reportes PDF de Samsung Health Monitor (ECG) y reportes de básculas.
+Extraes los datos tal como aparecen, sin calcular, estimar ni inventar. Si un dato no aparece, déjalo en null.
+Convierte duraciones a minutos: "5h 35min" = 335, "00:12:05" = 12.1, "6 h 57 min" = 417. Horas siempre en formato 24 h.
+No interpretes ni opines sobre la salud. Todo en español de México.`;
+
 const GUIA = `Eres nutriólogo experto en comida mexicana y en porciones reales de restaurante y de casa.
 Estimas calorías y macronutrientes de forma realista: considera aceite de cocción, mantequilla, tortillas, salsas y guarniciones visibles.
 Usa como referencia de tamaño los platos, cubiertos y vasos de la foto.
@@ -94,10 +167,10 @@ function llave(): string | null {
   return null;
 }
 
-async function gemini(parts: unknown[], schema: unknown) {
+async function gemini(parts: unknown[], schema: unknown, sistema: string = GUIA, espera = 30000) {
   const key = llave();
   if (!key) {
-    const vistos = Object.keys(Deno.env.toObject()).filter((k) => /gemini|api|key|google/i.test(k) && !k.startsWith("SUPABASE_"));
+    const vistos = Object.keys(Deno.env.toObject()).filter((k) => /gemini|api|key|google|calor/i.test(k) && !k.startsWith("SUPABASE_"));
     throw new Error(`Falta el secreto GEMINI_API_KEY en Supabase. Secretos que veo: ${vistos.length ? vistos.join(", ") : "ninguno"}`);
   }
   // Si un modelo está saturado, tarda demasiado o no existe, intenta con el siguiente.
@@ -113,7 +186,7 @@ async function gemini(parts: unknown[], schema: unknown) {
       const generationConfig: Record<string, unknown> = { temperature: 0.2, responseMimeType: "application/json", responseSchema: schema };
       if (pensar) generationConfig.thinkingConfig = m.startsWith("gemini-2") ? { thinkingBudget: 0 } : { thinkingLevel: "low" };
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), Math.min(30000, resta - 3000));
+      const t = setTimeout(() => ctrl.abort(), Math.min(espera, resta - 3000));
       const t0 = Date.now();
       let r: Response;
       try {
@@ -121,7 +194,7 @@ async function gemini(parts: unknown[], schema: unknown) {
           method: "POST",
           signal: ctrl.signal,
           headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: GUIA }] }, contents: [{ role: "user", parts }], generationConfig }),
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] }, contents: [{ role: "user", parts }], generationConfig }),
         });
       } catch (_e) {
         clearTimeout(t);
@@ -184,6 +257,31 @@ Deno.serve(async (req) => {
         ESQUEMA_BASCULA,
       );
       return json({ bascula: out });
+    }
+
+    if (accion === "salud") {
+      const archivos = (body.archivos || []).filter((a: { data?: string }) => a && a.data).slice(0, 12);
+      if (!archivos.length) return json({ error: "Faltan las capturas" }, 400);
+      const hoy = /^\d{4}-\d{2}-\d{2}$/.test(body.hoy || "") ? body.hoy : new Date().toISOString().slice(0, 10);
+      const parts: unknown[] = [{
+        text: `Hoy es ${hoy}. Te mando ${archivos.length} archivo(s), numerados en orden desde 1.
+Agrupa la información en registros:
+- "sueno": todo lo del sueño de una noche (puntuación, fases, horas, frecuencia cardiaca, VFC, respiración, oxígeno, temperatura, ronquidos, y la puntuación de energía de esa mañana). Junta en UN solo registro todas las capturas de la misma noche. La fecha es la del día en que despertó.
+- "actividad": el resumen del día (pasos, tiempo de actividad, calorías, distancia, pisos, tiempo de ejercicio). Un registro por día.
+- "ejercicio": cada entrenamiento individual (ej. "Caminata (automático) 11:14 a.m. 00:12:05 1 km") es su propio registro.
+- "ecg": un electrocardiograma (Samsung Health Monitor).
+- "bascula": reporte de báscula de composición corporal (solo marca el tipo y la fecha, no llenes sus datos).
+- "estudio": otro documento médico (análisis de laboratorio, etc.).
+- "otro": si no tiene que ver con salud.
+Si dice "Hoy" usa ${hoy}; si dice "Ayer", el día anterior. Si la fecha no aparece, deja fecha en null.
+En "imagenes" pon los números de los archivos que usaste para cada registro.`,
+      }];
+      archivos.forEach((a: { data: string; mime?: string }, i: number) => {
+        parts.push({ text: `Archivo ${i + 1}:` });
+        parts.push({ inline_data: { mime_type: a.mime || "image/jpeg", data: a.data } });
+      });
+      const out = await gemini(parts, ESQUEMA_SALUD, GUIA_SALUD, 60000);
+      return json(out);
     }
 
     if (accion === "texto") {

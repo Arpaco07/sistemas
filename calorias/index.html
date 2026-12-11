@@ -112,6 +112,50 @@
   .center{min-height:100vh;display:flex;flex-direction:column;justify-content:center}
   .logo{width:72px;height:72px;margin:0 auto 10px;display:block}
   svg text{font-family:inherit}
+  /* Salud */
+  .seg.sal{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4;box-shadow:0 2px 8px #0000000d}
+  .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .kv div{background:var(--bg);border-radius:12px;padding:10px 8px;text-align:center}
+  .kv b{display:block;font-size:18px}
+  .kv small{color:var(--mut);font-size:11px;line-height:1.2;display:block;margin-top:2px}
+  .fases{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:6px 0 6px}
+  .fases i{display:block;height:100%}
+  .leyenda{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut)}
+  .leyenda span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;background:var(--c)}
+  .itm{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+  .itm:first-of-type{border-top:0}
+  .itm .ic{width:38px;height:38px;border-radius:11px;background:var(--pri2);display:grid;place-items:center;font-size:19px;flex:none}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--pri2);color:var(--pri)}
+  .mbox input[type=text],.mbox input[type=time]{font-size:16px}
+  /* Reporte para el médico (pantalla completa + impresión) */
+  #reporte{position:fixed;inset:0;z-index:80;background:#fff;overflow:auto}
+  #reporte .rbar{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;gap:8px;z-index:2}
+  #reporte .rbar .btn{padding:11px 12px;font-size:15px}
+  .rep{max-width:800px;margin:0 auto;padding:18px 18px 40px;color:#111;font-size:13px;line-height:1.4}
+  .rep h1{font-size:20px;margin:0 0 2px}
+  .rep h2{font-size:15px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #5b5bd6;color:#2a2a7a}
+  .rep table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:6px}
+  .rep th,.rep td{border-bottom:1px solid #e3e3ea;padding:5px 6px;text-align:right;white-space:nowrap}
+  .rep th:first-child,.rep td:first-child{text-align:left}
+  .rep th{background:#f3f3f8;font-weight:700}
+  .rep .resumen{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+  .rep .resumen div{border:1px solid #e3e3ea;border-radius:8px;padding:7px;text-align:center}
+  .rep .resumen b{display:block;font-size:16px}
+  .rep .resumen small{color:#666;font-size:10.5px}
+  .rep .nota{color:#666;font-size:11px}
+  .rep .tw{overflow-x:auto}
+  .rep a{color:#2a2a7a}
+  @media print{
+    @page{margin:12mm}
+    body{padding:0!important;background:#fff}
+    body > *:not(#reporte){display:none!important}
+    #reporte{position:static;overflow:visible}
+    #reporte .rbar,.noprint{display:none!important}
+    .rep{padding:0;max-width:none}
+    .rep h2{break-after:avoid}
+    .rep table,.rep .resumen,.rep svg{break-inside:avoid}
+    .rep .tw{overflow:visible}
+  }
 </style>
 </head>
 <body>
@@ -198,8 +242,21 @@
   <!-- GYM -->
   <div class="wrap hidden" id="tGym" style="padding-top:4px"></div>
 
-  <!-- PESO -->
+  <!-- SALUD (peso, sueño, actividad, estudios) -->
   <div class="wrap hidden" id="tPeso" style="padding-top:4px">
+    <div class="card">
+      <h2>Reporte del día</h2>
+      <button class="btn" id="bSubirSalud">📤 Subir capturas o PDF</button>
+      <div class="small mut" style="margin:8px 2px 10px">Sueño, actividad y entrenamientos de Samsung Health, el PDF del ECG o la captura de la báscula. Puedes elegir varias a la vez y la IA acomoda cada dato en su lugar.</div>
+      <button class="btn sec" id="bReporteMed">🩺 Reporte para el médico</button>
+    </div>
+    <div class="seg sal" id="segSalud">
+      <button data-s="sPeso" class="on">Peso</button><button data-s="sSueno">Sueño</button><button data-s="sAct">Actividad</button><button data-s="sEst">Estudios</button>
+    </div>
+    <div id="sSueno" class="hidden"></div>
+    <div id="sAct" class="hidden"></div>
+    <div id="sEst" class="hidden"></div>
+    <div id="sPeso">
     <div class="card">
       <h2>Registrar peso</h2>
       <button class="btn" id="bBascula">📷 Leer captura de la báscula</button>
@@ -229,6 +286,7 @@
     </div>
     <div class="card hidden" id="wTodos"></div>
     <div class="card wlist" id="listaPesos"></div>
+    </div>
   </div>
 
   <!-- PERFIL -->
@@ -243,11 +301,13 @@
     <button data-t="tHoy" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Hoy</button>
     <button data-t="tGym"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Gym</button>
     <button class="fab" id="bAgregar" aria-label="Agregar comida"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button data-t="tPeso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 9a5 5 0 0 1 8 0l-3 3"/></svg>Peso</button>
+    <button data-t="tPeso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 9a5 5 0 0 1 8 0l-3 3"/></svg>Salud</button>
     <button data-t="tPerfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</button>
   </nav>
 </section>
 
+<input type="file" id="fSalud" accept="image/*,application/pdf" multiple class="hidden">
+<div id="reporte" class="hidden"></div>
 <input type="file" id="fCamara" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="fGaleria" accept="image/*" class="hidden">
 <input type="file" id="fBascula" accept="image/*" class="hidden">
@@ -310,10 +370,10 @@ function vista(id){ ["vLogin","vPerfiles","vApp"].forEach(v=>$("#"+v).classList.
 function tab(id){
   ["tHoy","tHist","tGym","tPeso","tPerfil"].forEach(t=>$("#"+t).classList.toggle("hidden",t!==id));
   document.querySelectorAll("nav.tabs button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===(id==="tHist"?"tHoy":id)));
-  $("#titulo").textContent = {tHoy:"Mi día",tHist:"Historial",tGym:"Gym",tPeso:"Peso",tPerfil:"Perfil"}[id];
+  $("#titulo").textContent = {tHoy:"Mi día",tHist:"Historial",tGym:"Gym",tPeso:"Salud",tPerfil:"Perfil"}[id];
   if(id==="tHoy") cargarDia();
   if(id==="tHist") cargarHistorial();
-  if(id==="tPeso") cargarPesos();
+  if(id==="tPeso"){ cargarPesos(); cargarSalud(); }
   if(id==="tGym") cargarGym();
   if(id==="tPerfil") pintarPerfil();
   window.scrollTo(0,0);
@@ -1327,6 +1387,425 @@ function verSesion(s,recien){
   h.querySelector("#vsOk").onclick=()=>cerrarHoja(h);
   const d=h.querySelector("#vsDel"); if(d) d.onclick=async()=>{ if(!confirm("¿Borrar este entreno del historial?")) return;
     const { error }=await sb.from("sesiones").delete().eq("id",s.id); if(error) return toast(error.message); cerrarHoja(h); toast("Entreno borrado"); cargarGym(); };
+}
+
+/* =====================================================
+   SALUD — sueño, actividad, entrenamientos del reloj, ECG y estudios
+   ===================================================== */
+let SALUD=[], SUB_SAL="sPeso", GRAF_SUENO="sueno_h", GRAF_ACT="pasos";
+const T_SAL={sueno:["Sueño","🌙"],actividad:["Actividad del día","👟"],ejercicio:["Entrenamiento","🏋️"],ecg:["Electrocardiograma","❤️"],estudio:["Estudio médico","📄"]};
+// [clave, etiqueta, unidad, formato]   formato: min = duración en minutos, t = texto u hora, n = número
+const C_SAL={
+  sueno:[["puntuacion_sueno","Puntuación del sueño","","n"],["sueno_real_min","Sueño real","","min"],["horas_sueno_min","Horas de sueño","","min"],["tiempo_cama_min","Tiempo en cama","","min"],
+    ["hora_dormir","Se durmió","","t"],["hora_despertar","Despertó","","t"],["eficiencia_pct","Eficiencia","%","n"],["latencia_min","Latencia (tardó en dormirse)","min","n"],
+    ["profundo_min","Sueño profundo","","min"],["rem_min","Sueño REM","","min"],["ligero_min","Sueño ligero","","min"],["despierto_min","Despierto","","min"],
+    ["fc_sueno_ppm","Frecuencia cardiaca dormido","ppm","n"],["vfc_ms","Variabilidad cardiaca (VFC)","ms","n"],["resp_min","Respiración","resp/min","n"],
+    ["spo2_prom","Oxígeno en sangre promedio","%","n"],["spo2_min","Oxígeno en sangre mínimo","%","n"],["temp_piel_dif","Temperatura de la piel vs referencia","°C","n"],
+    ["ronquidos_min","Ronquidos","min","n"],["puntuacion_energia","Puntuación de energía","","n"]],
+  actividad:[["pasos","Pasos","","n"],["tiempo_actividad_min","Tiempo de actividad","min","n"],["kcal_actividad","Calorías de actividad","kcal","n"],["kcal_total","Calorías quemadas en total","kcal","n"],
+    ["distancia_km","Distancia","km","n"],["pisos","Pisos","","n"],["tiempo_ejercicio_min","Tiempo de ejercicio","min","n"],["min_fc_elevada","Con ritmo cardiaco elevado","min","n"],
+    ["kcal_ejercicio","Calorías de ejercicio","kcal","n"],["fc_reposo_ppm","Frecuencia cardiaca en reposo","ppm","n"]],
+  ejercicio:[["ej_tipo","Tipo","","t"],["ej_hora","Hora de inicio","","t"],["ej_duracion_min","Duración","min","n"],["ej_kcal","Calorías","kcal","n"],["ej_distancia_km","Distancia","km","n"],
+    ["ej_fc_prom","Ritmo cardiaco promedio","ppm","n"],["ej_fc_max","Ritmo cardiaco máximo","ppm","n"]],
+  ecg:[["ecg_resultado","Resultado","","t"],["ecg_fc_ppm","Frecuencia cardiaca promedio","ppm","n"],["ecg_hora","Hora","","t"],["ecg_sintomas","Síntomas informados","","t"]],
+  estudio:[["estudio_nombre","Estudio","","t"]]
+};
+const COL_FASE={despierto_min:["Despierto","#ff6b8a"],rem_min:["REM","#b9a7ff"],ligero_min:["Ligero","#7c6cf2"],profundo_min:["Profundo","#3f2fb5"]};
+
+function hm(m){ if(m==null||m==="") return "–"; m=Math.round(+m); const h=Math.floor(m/60), mi=m%60; return h?`${h} h ${String(mi).padStart(2,"0")} min`:`${mi} min`; }
+function num(v){ const n=+v; return Number.isInteger(n)?n.toLocaleString("es-MX"):String(r1(n)); }
+function valSal(c,v,conUnidad=true){
+  if(v==null||v==="") return "–";
+  if(c[3]==="min") return hm(v);
+  if(c[3]==="t") return esc(v);
+  return num(v)+(conUnidad&&c[2]?` <span class="mut small">${c[2]}</span>`:"");
+}
+function hora12(t){ if(!t||!/^\d{1,2}:\d{2}/.test(t)) return t||""; let [h,m]=t.split(":").map(Number); const s=h<12?"a.m.":"p.m."; h=h%12||12; return `${h}:${String(m).padStart(2,"0")} ${s}`; }
+function prom(arr,k){ const v=arr.map(x=>x[k]).filter(x=>x!=null&&x!==""&&!isNaN(+x)).map(Number); return v.length? v.reduce((a,b)=>a+b,0)/v.length : null; }
+
+async function cargarSalud(){
+  const { data, error } = await sb.from("salud").select("*").eq("perfil_id",P.id).order("fecha").order("created_at");
+  if(error){ toast("Error: "+error.message); return; }
+  SALUD=data||[];
+  pintarSubSalud();
+}
+function verSub(id){
+  SUB_SAL=id;
+  document.querySelectorAll("#segSalud button").forEach(b=>b.classList.toggle("on",b.dataset.s===id));
+  ["sPeso","sSueno","sAct","sEst"].forEach(s=>$("#"+s).classList.toggle("hidden",s!==id));
+  pintarSubSalud();
+}
+function pintarSubSalud(){
+  if(SUB_SAL==="sSueno") pintarSueno();
+  if(SUB_SAL==="sAct") pintarActividad();
+  if(SUB_SAL==="sEst") pintarEstudios();
+}
+document.querySelectorAll("#segSalud button").forEach(b=>b.onclick=()=>verSub(b.dataset.s));
+
+function vacioSalud(txt){ return `<div class="card"><div class="empty">${txt}<br><br><span class="small">Toca <b>📤 Subir capturas o PDF</b> arriba.</span></div></div>`; }
+function icoSal(r){ if(r.tipo!=="ejercicio") return T_SAL[r.tipo][1]; const t=(r.datos.ej_tipo||"").toLowerCase();
+  return /camin|paseo/.test(t)?"🚶":/carrera|correr|trote/.test(t)?"🏃":/bici|cicl/.test(t)?"🚴":/remo/.test(t)?"🚣":/nata|alberca|piscina/.test(t)?"🏊":"🏋️"; }
+function itemSal(r,titulo,sub,der){
+  return `<div class="itm" data-sal="${r.id}"><span class="ic">${icoSal(r)}</span><span class="grow"><b style="font-size:15px">${titulo}</b><br><span class="small mut">${sub}</span></span>${der?`<b style="white-space:nowrap">${der}</b>`:""}<span class="mut">›</span></div>`;
+}
+function ligarItems(box){ box.querySelectorAll("[data-sal]").forEach(x=>x.onclick=()=>verSalud(SALUD.find(r=>r.id===x.dataset.sal))); }
+function grafSalud(lista,fn){ return grafLinea(lista.map(r=>({fecha:r.fecha,v:fn(r.datos)})).filter(p=>p.v!=null&&!isNaN(p.v)).slice(-60),"v"); }
+
+// ---------- SUEÑO ----------
+function barraFases(d){
+  const ks=Object.keys(COL_FASE).filter(k=>d[k]!=null);
+  if(!ks.length) return "";
+  const tot=ks.reduce((a,k)=>a+(+d[k]),0)||1;
+  return `<div class="fases">${ks.map(k=>`<i style="width:${(+d[k])/tot*100}%;background:${COL_FASE[k][1]}"></i>`).join("")}</div>
+    <div class="leyenda">${ks.map(k=>`<span style="--c:${COL_FASE[k][1]}">${COL_FASE[k][0]} ${hm(d[k])} · ${Math.round(+d[k]/tot*100)}%</span>`).join("")}</div>`;
+}
+function pintarSueno(){
+  const box=$("#sSueno"), L=SALUD.filter(r=>r.tipo==="sueno");
+  if(!L.length){ box.innerHTML=vacioSalud("Todavía no hay noches registradas.<br>Sube las capturas del sueño de Samsung Health."); return; }
+  const u=L[L.length-1], d=u.datos;
+  const k=(lbl,v)=>`<div><b>${v}</b><small>${lbl}</small></div>`;
+  const GS={sueno_h:["Horas",x=>x.sueno_real_min!=null?x.sueno_real_min/60:null],punt:["Puntos",x=>x.puntuacion_sueno],fc:["FC",x=>x.fc_sueno_ppm],vfc:["VFC",x=>x.vfc_ms],prof:["Profundo",x=>x.profundo_min]};
+  box.innerHTML=`
+    <div class="card">
+      <h2>Última noche · ${fechaBonita(u.fecha)}</h2>
+      <div class="row" style="margin-bottom:12px">
+        <div class="grow"><div style="font-size:30px;font-weight:800;line-height:1">${hm(d.sueno_real_min)}</div><div class="small mut">sueño real${d.hora_dormir?` · ${hora12(d.hora_dormir)} a ${hora12(d.hora_despertar)}`:""}</div></div>
+        ${d.puntuacion_sueno!=null?`<div class="stat"><b style="font-size:30px">${num(d.puntuacion_sueno)}</b><small>puntuación</small></div>`:""}
+      </div>
+      ${barraFases(d)}
+      <div class="kv" style="margin-top:12px">
+        ${k("eficiencia",d.eficiencia_pct!=null?num(d.eficiencia_pct)+"%":"–")}
+        ${k("tardó en dormirse",d.latencia_min!=null?num(d.latencia_min)+" min":"–")}
+        ${k("FC dormido",d.fc_sueno_ppm!=null?num(d.fc_sueno_ppm)+" ppm":"–")}
+        ${k("VFC",d.vfc_ms!=null?num(d.vfc_ms)+" ms":"–")}
+        ${k("oxígeno",d.spo2_prom!=null?num(d.spo2_prom)+"%":"–")}
+        ${k("respiración",d.resp_min!=null?num(d.resp_min)+"/min":"–")}
+      </div>
+      ${d.puntuacion_energia!=null?`<div class="small mut" style="margin-top:10px">Puntuación de energía de esa mañana: <b style="color:var(--tx)">${num(d.puntuacion_energia)}</b></div>`:""}
+    </div>
+    <div class="card">
+      <div class="seg" id="segSueno">${Object.entries(GS).map(([c,[n]])=>`<button data-c="${c}" class="${c===GRAF_SUENO?"on":""}">${n.split(" (")[0]}</button>`).join("")}</div>
+      <div id="chartSueno">${grafSalud(L,GS[GRAF_SUENO][1])}</div>
+    </div>
+    <div class="card"><h2>Noches</h2>${[...L].reverse().slice(0,60).map(r=>itemSal(r,fechaBonita(r.fecha),
+      [r.datos.puntuacion_sueno!=null?`puntuación ${num(r.datos.puntuacion_sueno)}`:"", r.datos.eficiencia_pct!=null?`eficiencia ${num(r.datos.eficiencia_pct)}%`:""].filter(Boolean).join(" · ")||"sueño",
+      hm(r.datos.sueno_real_min))).join("")}</div>`;
+  box.querySelectorAll("#segSueno button").forEach(b=>b.onclick=()=>{ GRAF_SUENO=b.dataset.c; box.querySelectorAll("#segSueno button").forEach(x=>x.classList.toggle("on",x===b)); $("#chartSueno").innerHTML=grafSalud(L,GS[GRAF_SUENO][1]); });
+  ligarItems(box);
+}
+
+// ---------- ACTIVIDAD ----------
+function pintarActividad(){
+  const box=$("#sAct"), L=SALUD.filter(r=>r.tipo==="actividad"), E=SALUD.filter(r=>r.tipo==="ejercicio");
+  if(!L.length && !E.length){ box.innerHTML=vacioSalud("Todavía no hay actividad registrada.<br>Sube la captura de Actividad diaria de Samsung Health."); return; }
+  const k=(lbl,v)=>`<div><b>${v}</b><small>${lbl}</small></div>`;
+  let html="";
+  if(L.length){
+    const u=L[L.length-1], d=u.datos, ejDia=E.filter(e=>e.fecha===u.fecha);
+    html+=`<div class="card"><h2>${fechaBonita(u.fecha)}</h2>
+      <div class="kv">
+        ${k("pasos",d.pasos!=null?num(d.pasos):"–")}
+        ${k("min de actividad",d.tiempo_actividad_min!=null?num(d.tiempo_actividad_min):"–")}
+        ${k("kcal de actividad",d.kcal_actividad!=null?num(d.kcal_actividad):"–")}
+        ${k("kcal en total",d.kcal_total!=null?num(d.kcal_total):"–")}
+        ${k("km",d.distancia_km!=null?num(d.distancia_km):"–")}
+        ${k("pisos",d.pisos!=null?num(d.pisos):"–")}
+      </div>
+      ${ejDia.length?`<div style="margin-top:12px">${ejDia.map(e=>itemSal(e,esc(e.datos.ej_tipo||"Entrenamiento")+(e.datos.ej_automatico?` <span class="tag">automático</span>`:""),[hora12(e.datos.ej_hora),e.datos.ej_kcal!=null?num(e.datos.ej_kcal)+" kcal":""].filter(Boolean).join(" · "),e.datos.ej_duracion_min!=null?hm(e.datos.ej_duracion_min):"")).join("")}</div>`:""}
+      <button class="btn ghost small" data-sal-edit="${u.id}" style="margin-top:6px;font-size:14px">Ver todos los datos del día ›</button>
+    </div>`;
+    const GA={pasos:["Pasos",x=>x.pasos],min:["Minutos",x=>x.tiempo_actividad_min],kcal:["Kcal",x=>x.kcal_total]};
+    html+=`<div class="card"><div class="seg" id="segAct">${Object.entries(GA).map(([c,[n]])=>`<button data-c="${c}" class="${c===GRAF_ACT?"on":""}">${n}</button>`).join("")}</div><div id="chartAct">${grafSalud(L,GA[GRAF_ACT][1])}</div></div>`;
+    box._GA=GA;
+  }
+  if(E.length) html+=`<div class="card"><h2>Entrenamientos del reloj</h2>${[...E].reverse().slice(0,40).map(e=>itemSal(e,esc(e.datos.ej_tipo||"Entrenamiento"),[fechaBonita(e.fecha),hora12(e.datos.ej_hora),e.datos.ej_kcal!=null?num(e.datos.ej_kcal)+" kcal":""].filter(Boolean).join(" · "),e.datos.ej_duracion_min!=null?hm(e.datos.ej_duracion_min):"")).join("")}</div>`;
+  if(L.length) html+=`<div class="card"><h2>Días</h2>${[...L].reverse().slice(0,60).map(r=>itemSal(r,fechaBonita(r.fecha),[r.datos.tiempo_actividad_min!=null?`${num(r.datos.tiempo_actividad_min)} min activos`:"",r.datos.kcal_total!=null?`${num(r.datos.kcal_total)} kcal`:""].filter(Boolean).join(" · ")||"actividad",r.datos.pasos!=null?`${num(r.datos.pasos)} pasos`:"")).join("")}</div>`;
+  box.innerHTML=html;
+  box.querySelectorAll("#segAct button").forEach(b=>b.onclick=()=>{ GRAF_ACT=b.dataset.c; box.querySelectorAll("#segAct button").forEach(x=>x.classList.toggle("on",x===b)); $("#chartAct").innerHTML=grafSalud(L,box._GA[GRAF_ACT][1]); });
+  box.querySelectorAll("[data-sal-edit]").forEach(b=>b.onclick=()=>verSalud(SALUD.find(r=>r.id===b.dataset.salEdit)));
+  ligarItems(box);
+}
+
+// ---------- ESTUDIOS (ECG y otros) ----------
+function pintarEstudios(){
+  const box=$("#sEst"), L=SALUD.filter(r=>r.tipo==="ecg"||r.tipo==="estudio");
+  if(!L.length){ box.innerHTML=vacioSalud("Todavía no hay estudios.<br>Sube el PDF del electrocardiograma (Samsung Health Monitor → compartir) o tus análisis."); return; }
+  box.innerHTML=`<div class="card"><h2>Electrocardiogramas y estudios</h2>${[...L].reverse().map(r=>r.tipo==="ecg"
+    ? itemSal(r,esc(r.datos.ecg_resultado||"Electrocardiograma"),[fechaBonita(r.fecha),hora12(r.datos.ecg_hora),r.archivo?"📎 PDF":""].filter(Boolean).join(" · "),r.datos.ecg_fc_ppm!=null?`${num(r.datos.ecg_fc_ppm)} ppm`:"")
+    : itemSal(r,esc(r.datos.estudio_nombre||"Estudio"),[fechaBonita(r.fecha),r.archivo?"📎 archivo":""].filter(Boolean).join(" · "),"")).join("")}
+    <div class="small mut" style="margin-top:10px">El ECG del reloj es de una sola derivación: sirve para vigilar el ritmo, pero no sustituye un electrocardiograma en consultorio.</div></div>`;
+  ligarItems(box);
+}
+
+// ---------- ver / editar / borrar un registro ----------
+async function abrirArchivo(path){
+  const { data, error } = await sb.storage.from("estudios").createSignedUrl(path,600);
+  if(error) return toast("No se pudo abrir: "+error.message);
+  window.open(data.signedUrl,"_blank");
+}
+function verSalud(r){
+  if(!r) return;
+  const filas=(C_SAL[r.tipo]||[]).filter(c=>r.datos[c[0]]!=null&&r.datos[c[0]]!=="").map(c=>
+    `<div class="ing" style="padding:9px 0;align-items:center"><span>${c[1]}</span><span style="text-align:right">${c[3]==="t"&&/hora|dormir|despertar/.test(c[0])?esc(hora12(r.datos[c[0]])):valSal(c,r.datos[c[0]])}</span></div>`).join("");
+  const h=abrirHoja(`
+    <h3>${T_SAL[r.tipo][1]} ${T_SAL[r.tipo][0]}</h3>
+    <div class="small mut" style="margin:-6px 0 10px">${fechaBonita(r.fecha)}</div>
+    ${r.tipo==="sueno"?`<div class="card">${barraFases(r.datos)||'<span class="small mut">Sin fases</span>'}</div>`:""}
+    <div class="card" style="margin-bottom:12px">${filas||'<div class="empty small">Sin datos</div>'}</div>
+    ${r.archivo?`<button class="btn sec" id="vsArch" style="margin-bottom:8px">📎 Ver el archivo original</button>`:""}
+    <button class="btn" id="vsOk">← Regresar</button>
+    <button class="btn ghost" id="vsEdit" style="margin-top:6px">✏️ Editar o corregir</button>
+    <button class="btn ghost" id="vsDel" style="margin-top:6px;color:var(--bad);font-size:14px">Borrar este registro</button>`);
+  h.querySelector("#vsOk").onclick=()=>cerrarHoja(h);
+  const a=h.querySelector("#vsArch"); if(a) a.onclick=()=>abrirArchivo(r.archivo);
+  h.querySelector("#vsEdit").onclick=()=>{ cerrarHoja(h); editarSalud(r); };
+  h.querySelector("#vsDel").onclick=async()=>{
+    if(!confirm("¿Borrar este registro?")) return;
+    if(r.archivo) await sb.storage.from("estudios").remove([r.archivo]);
+    const { error }=await sb.from("salud").delete().eq("id",r.id); if(error) return toast(error.message);
+    cerrarHoja(h); toast("Registro borrado"); cargarSalud();
+  };
+}
+function camposForm(tipo,d){
+  return `<div class="grid2">${(C_SAL[tipo]||[]).map(c=>{
+    const v=d[c[0]]??"";
+    const tipoIn = c[3]==="t" ? (/hora|dormir|despertar/.test(c[0])?"time":"text") : "number";
+    return `<div class="mbox"${c[3]==="t"&&tipoIn==="text"?' style="grid-column:1/-1"':""}><span>${c[1]}${c[3]==="min"?" (min)":c[2]?` (${c[2]})`:""}</span><input data-k="${c[0]}" data-f="${c[3]}" type="${tipoIn}" ${tipoIn==="number"?'inputmode="decimal" step="any"':""} value="${esc(v)}"></div>`;
+  }).join("")}</div>`;
+}
+function leerForm(el){
+  const d={};
+  el.querySelectorAll("[data-k]").forEach(i=>{ const v=i.value.trim(); if(v==="") return; d[i.dataset.k]= i.dataset.f==="t" ? v : +v; });
+  return d;
+}
+function editarSalud(r){
+  const h=abrirHoja(`
+    <h3>Editar ${T_SAL[r.tipo][0].toLowerCase()}</h3>
+    <label class="field"><span>Fecha</span><input id="esFecha" type="date" value="${r.fecha}" max="${hoyISO()}"></label>
+    ${camposForm(r.tipo,r.datos)}
+    <button class="btn" id="esOk" style="margin-top:14px">Guardar cambios</button>
+    <button class="btn sec" id="esNo" style="margin-top:8px">Cancelar</button>`);
+  h.querySelector("#esNo").onclick=()=>cerrarHoja(h);
+  h.querySelector("#esOk").onclick=async()=>{
+    const datos={...r.datos}; (C_SAL[r.tipo]||[]).forEach(c=>delete datos[c[0]]); Object.assign(datos,leerForm(h));
+    const { error }=await sb.from("salud").update({fecha:h.querySelector("#esFecha").value||r.fecha,datos}).eq("id",r.id);
+    if(error) return toast("Error: "+error.message);
+    cerrarHoja(h); toast("Guardado ✓"); cargarSalud();
+  };
+}
+
+// ---------- subir capturas / PDF ----------
+$("#bSubirSalud").onclick=()=>{ $("#fSalud").value=""; $("#fSalud").click(); };
+$("#fSalud").onchange=e=>subirSalud([...e.target.files]);
+function aBase64(file){
+  return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(",")[1]); fr.onerror=()=>rej(new Error("No se pudo leer el archivo")); fr.readAsDataURL(file); });
+}
+async function subirSalud(files){
+  if(!files.length) return;
+  if(files.length>12){ toast("Máximo 12 archivos a la vez; tomé los primeros 12",4000); files=files.slice(0,12); }
+  const h=abrirHoja(`<h3>Leyendo tus reportes…</h3><div class="spin"></div><p class="mut" style="text-align:center">La IA está sacando los datos de ${files.length} archivo${files.length>1?"s":""}. Tarda de 20 a 60 segundos, no cierres.</p>`);
+  try{
+    const arch=[];
+    for(const f of files){
+      const esPdf=f.type==="application/pdf"||/\.pdf$/i.test(f.name);
+      if(esPdf){ if(f.size>8e6) throw new Error(`"${f.name}" pesa más de 8 MB`); arch.push({file:f,mime:"application/pdf",data:await aBase64(f)}); }
+      else { const img=await reducirAncho(f,900,6000,0.8); arch.push({file:f,mime:"image/jpeg",data:img.split(",")[1]}); }
+    }
+    const out=await llamarIA({ accion:"salud", hoy:hoyISO(), archivos:arch.map(a=>({data:a.data,mime:a.mime})) });
+    cerrarHoja(h);
+    revisarSalud(out.registros||[],arch);
+  }catch(e){ cerrarHoja(h); toast("No se pudo leer: "+e.message,5000); }
+}
+function fechaValida(f){ return (f && /^\d{4}-\d{2}-\d{2}$/.test(f) && f<=hoyISO()) ? f : hoyISO(); }
+function revisarSalud(regs,arch){
+  const basc=regs.filter(r=>r.tipo==="bascula");
+  const otros=regs.filter(r=>r.tipo==="otro").length;
+  const vals=regs.filter(r=>C_SAL[r.tipo]).map(r=>{
+    const datos={}; C_SAL[r.tipo].forEach(c=>{ const v=r[c[0]]; if(v!=null&&v!=="") datos[c[0]]=v; });
+    if(r.tipo==="ejercicio" && r.ej_automatico) datos.ej_automatico=true;
+    const i=(r.imagenes||[]).map(n=>n-1).find(n=>arch[n]);
+    return {tipo:r.tipo,fecha:fechaValida(r.fecha),datos,resumen:r.resumen||null,file:(r.tipo==="ecg"||r.tipo==="estudio")&&i!=null?arch[i].file:null};
+  }).filter(r=>Object.keys(r.datos).length||r.file);
+  if(!vals.length && !basc.length){ toast(otros?"Esas imágenes no parecen de salud":"No encontré datos en esos archivos",4500); return; }
+  const h=abrirHoja(`
+    <h3>Revisa y guarda</h3>
+    <div class="small mut" style="margin:-6px 0 12px">Esto encontró la IA. Corrige lo que haga falta y guarda.${otros?` (${otros} archivo${otros>1?"s":""} no era${otros>1?"n":""} de salud y lo${otros>1?"s":""} ignoré.)`:""}</div>
+    ${vals.map((r,i)=>`
+      <div class="card" data-reg="${i}">
+        <div class="row" style="margin-bottom:10px"><span style="font-size:22px">${T_SAL[r.tipo][1]}</span><b class="grow">${T_SAL[r.tipo][0]}</b>
+          <label class="small mut" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-usar checked style="width:20px;height:20px">Guardar</label></div>
+        <label class="field"><span>Fecha</span><input data-fecha type="date" value="${r.fecha}" max="${hoyISO()}"></label>
+        ${camposForm(r.tipo,r.datos)}
+        ${r.file?`<div class="small mut" style="margin-top:8px">📎 Se guardará el archivo: ${esc(r.file.name)}</div>`:""}
+      </div>`).join("")}
+    ${basc.length?`<div class="card"><b>⚖️ Báscula</b><div class="small mut" style="margin-top:4px">También mandaste ${basc.length>1?"capturas":"una captura"} de báscula. Al guardar, la abro para que revises sus datos en Peso.</div></div>`:""}
+    <button class="btn" id="rsOk">Guardar</button>
+    <button class="btn sec" id="rsNo" style="margin-top:8px">Cancelar</button>`);
+  h.querySelector("#rsNo").onclick=()=>cerrarHoja(h);
+  h.querySelector("#rsOk").onclick=async()=>{
+    const b=h.querySelector("#rsOk"); b.disabled=true; b.textContent="Guardando…";
+    let n=0, primero=null;
+    try{
+      for(const el of h.querySelectorAll("[data-reg]")){
+        if(!el.querySelector("[data-usar]").checked) continue;
+        const r=vals[+el.dataset.reg];
+        await guardarSalud(r.tipo, el.querySelector("[data-fecha]").value||r.fecha, leerForm(el), r.resumen, r.file, r.datos.ej_automatico);
+        n++; primero=primero||r.tipo;
+      }
+    }catch(e){ b.disabled=false; b.textContent="Guardar"; return toast("Error al guardar: "+(e.message||e),5000); }
+    cerrarHoja(h);
+    if(n) toast(`Guardado ✓ (${n} registro${n>1?"s":""})`);
+    await cargarSalud();
+    if(primero) verSub({sueno:"sSueno",actividad:"sAct",ejercicio:"sAct",ecg:"sEst",estudio:"sEst"}[primero]);
+    for(const r of basc){
+      const i=(r.imagenes||[]).map(x=>x-1).find(x=>arch[x]&&arch[x].mime!=="application/pdf");
+      if(i==null) continue;
+      verSub("sPeso");
+      const hb=abrirHoja(`<h3>Leyendo la báscula…</h3><div class="spin"></div><p class="mut" style="text-align:center">Tarda de 10 a 30 segundos.</p>`);
+      try{ const { bascula } = await llamarIA({ accion:"bascula", imagen:arch[i].data, mime:"image/jpeg" }); cerrarHoja(hb); hojaBascula(bascula,true); }
+      catch(e){ cerrarHoja(hb); toast("No se pudo leer la báscula: "+e.message,5000); }
+    }
+  };
+}
+async function guardarSalud(tipo,fecha,datos,resumen,file,automatico){
+  if(automatico) datos.ej_automatico=true;
+  let archivo=null;
+  if(file){
+    const { data:u } = await sb.auth.getUser(); const uid=u?.user?.id||USER?.id;
+    const ext=(file.type==="application/pdf"||/\.pdf$/i.test(file.name))?"pdf":"jpg";
+    const path=`${uid}/${P.id}/${fecha}-${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from("estudios").upload(path,file,{contentType:ext==="pdf"?"application/pdf":(file.type||"image/jpeg")});
+    if(error) throw error;
+    archivo=path;
+  }
+  let ex=null;
+  if(tipo==="sueno"||tipo==="actividad") ex=SALUD.find(r=>r.tipo===tipo&&r.fecha===fecha);
+  if(tipo==="ejercicio"&&datos.ej_hora) ex=SALUD.find(r=>r.tipo===tipo&&r.fecha===fecha&&r.datos.ej_hora===datos.ej_hora);
+  if(tipo==="ecg"&&datos.ecg_hora) ex=SALUD.find(r=>r.tipo===tipo&&r.fecha===fecha&&r.datos.ecg_hora===datos.ecg_hora);
+  if(ex){
+    const upd={datos:{...ex.datos,...datos}}; if(resumen) upd.resumen=resumen;
+    if(archivo){ if(ex.archivo) await sb.storage.from("estudios").remove([ex.archivo]); upd.archivo=archivo; }
+    const { error } = await sb.from("salud").update(upd).eq("id",ex.id); if(error) throw error;
+    Object.assign(ex,upd);
+  } else {
+    const { data, error } = await sb.from("salud").insert({perfil_id:P.id,fecha,tipo,datos,resumen,archivo}).select().single(); if(error) throw error;
+    SALUD.push(data);
+  }
+}
+
+/* =====================================================
+   REPORTE PARA EL MÉDICO (se guarda como PDF desde imprimir)
+   ===================================================== */
+$("#bReporteMed").onclick=()=>{
+  const h=abrirHoja(`
+    <h3>🩺 Reporte para el médico</h3>
+    <div class="small mut" style="margin:-6px 0 12px">Junta en una sola hoja tu peso y composición, sueño, actividad, entrenamientos, ECG y alimentación del periodo que elijas.</div>
+    <div class="seg" id="repDias"><button data-d="7">7 días</button><button data-d="30" class="on">30 días</button><button data-d="90">90 días</button></div>
+    <button class="btn" id="repOk">Generar reporte</button>
+    <button class="btn sec" id="repNo" style="margin-top:8px">Cancelar</button>`);
+  let dias=30;
+  h.querySelectorAll("#repDias button").forEach(b=>b.onclick=()=>{ dias=+b.dataset.d; h.querySelectorAll("#repDias button").forEach(x=>x.classList.toggle("on",x===b)); });
+  h.querySelector("#repNo").onclick=()=>cerrarHoja(h);
+  h.querySelector("#repOk").onclick=async()=>{ const b=h.querySelector("#repOk"); b.disabled=true; b.textContent="Armando el reporte…";
+    try{ await generarReporte(dias); cerrarHoja(h); }catch(e){ b.disabled=false; b.textContent="Generar reporte"; toast("Error: "+e.message,5000); } };
+};
+function fechaCorta(iso){ const [y,m,d]=iso.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString("es-MX",{day:"numeric",month:"short"}).replace(".",""); }
+function fechaRep(iso){ const [y,m,d]=iso.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString("es-MX",{weekday:"short",day:"numeric",month:"short"}); }
+function tablaRep(cab,filas){
+  if(!filas.length) return "";
+  return `<div class="tw"><table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${filas.map(f=>`<tr>${f.map(c=>`<td>${c??"–"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+const vr=(v,suf="")=> v==null||v===""||isNaN(+v) ? "–" : num(v)+suf;
+async function generarReporte(dias){
+  const hoy=hoyISO(), desde=sumarDias(hoy,-(dias-1));
+  const [rp,rs,rg,rc]=await Promise.all([
+    sb.from("pesos").select("*").eq("perfil_id",P.id).order("fecha"),
+    sb.from("salud").select("*").eq("perfil_id",P.id).gte("fecha",desde).order("fecha"),
+    sb.from("sesiones").select("*").eq("perfil_id",P.id).gte("fecha",desde).not("fin","is",null).order("inicio"),
+    sb.from("comidas").select("fecha,kcal,proteina").eq("perfil_id",P.id).gte("fecha",desde)
+  ]);
+  for(const r of [rp,rs,rg,rc]) if(r.error) throw r.error;
+  const pesos=rp.data||[], sal=rs.data||[], ses=rg.data||[], com=rc.data||[];
+  const enPer=pesos.filter(p=>p.fecha>=desde);
+  const sue=sal.filter(r=>r.tipo==="sueno").map(r=>({fecha:r.fecha,...r.datos}));
+  const act=sal.filter(r=>r.tipo==="actividad").map(r=>({fecha:r.fecha,...r.datos}));
+  const ejs=sal.filter(r=>r.tipo==="ejercicio").map(r=>({fecha:r.fecha,...r.datos}));
+  const est=sal.filter(r=>r.tipo==="ecg"||r.tipo==="estudio");
+  const ligas={};
+  for(const r of est) if(r.archivo){ const { data } = await sb.storage.from("estudios").createSignedUrl(r.archivo,60*60*24*30); if(data) ligas[r.id]=data.signedUrl; }
+  const caja=(v,l)=>`<div><b>${v}</b><small>${l}</small></div>`;
+  let H=`<div class="rep">
+    <h1>Reporte de salud — ${esc(P.nombre)}</h1>
+    <div>${P.edad} años · ${P.sexo==="m"?"Mujer":"Hombre"} · ${num(P.estatura_cm)} cm</div>
+    <div class="nota">Periodo: ${fechaRep(desde)} al ${fechaRep(hoy)} (${dias} días) · Generado el ${new Date().toLocaleString("es-MX",{dateStyle:"long",timeStyle:"short"})}</div>
+    <div class="nota">Fuentes: reloj y Samsung Health (sueño, actividad, ECG), báscula de bioimpedancia, y registro de comidas y entrenamientos en la app.</div>`;
+
+  // Peso y composición
+  H+=`<h2>⚖️ Peso y composición corporal</h2>`;
+  const base=enPer.length?enPer:pesos.slice(-1);
+  if(!base.length) H+=`<div class="nota">Sin mediciones de peso.</div>`;
+  else{
+    const ini=base[0], ult=base[base.length-1], dos=base.length>1&&ini.id!==ult.id;
+    const filas=CAMPOS_BASCULA.filter(([k])=>ult[k]!=null||ini[k]!=null).map(([k,n,un])=>{
+      const st=estadoDato(k,ult[k],ult);
+      return dos ? [n+(un?` (${un})`:""),vr(ini[k]),vr(ult[k]),(ini[k]!=null&&ult[k]!=null)?difTxt(+ult[k]-+ini[k]):"–",st?st[0]:""]
+                 : [n+(un?` (${un})`:""),vr(ult[k]),st?st[0]:""];
+    });
+    H+= dos ? tablaRep(["Dato",`Inicio<br>${fechaCorta(ini.fecha)}`,`Último<br>${fechaCorta(ult.fecha)}`,"Cambio","Clasificación"],filas)
+            : tablaRep(["Dato",`Medición<br>${fechaCorta(ult.fecha)}`,"Clasificación"],filas);
+    if(enPer.length>=2) H+=`<div style="max-width:520px">${grafLinea(enPer,"peso_kg")}</div><div class="nota">Peso (kg) en el periodo.</div>`;
+    if(enPer.length>1 && enPer.length<=40) H+=tablaRep(["Fecha","Peso kg","% grasa","Masa magra kg","Grasa visceral","% agua"],enPer.map(p=>[fechaRep(p.fecha),vr(p.peso_kg),vr(p.grasa_pct),vr(p.masa_magra_kg),vr(p.grasa_visceral),vr(p.agua_pct)]));
+  }
+
+  // Sueño
+  H+=`<h2>🌙 Sueño</h2>`;
+  if(!sue.length) H+=`<div class="nota">Sin noches registradas en el periodo.</div>`;
+  else{
+    const pm=k=>prom(sue,k);
+    H+=`<div class="resumen">${caja(hm(pm("sueno_real_min")),"sueño real promedio")}${caja(vr(pm("eficiencia_pct"),"%"),"eficiencia promedio")}${caja(hm(pm("profundo_min")),"profundo promedio")}${caja(hm(pm("rem_min")),"REM promedio")}
+      ${caja(vr(pm("fc_sueno_ppm")," ppm"),"FC dormido promedio")}${caja(vr(pm("vfc_ms")," ms"),"VFC promedio")}${caja(vr(pm("spo2_prom"),"%"),"oxígeno promedio")}${caja(vr(pm("puntuacion_sueno")),"puntuación promedio")}</div>
+      <div class="nota" style="margin-bottom:6px">${sue.length} noche${sue.length>1?"s":""} registrada${sue.length>1?"s":""}.</div>`;
+    H+=tablaRep(["Noche (despertó)","Horario","Sueño real","Efic.","Profundo","REM","Despierto","Latencia","FC","VFC","SpO₂","Resp.","Punt."],
+      sue.map(s=>[fechaRep(s.fecha),s.hora_dormir?`${hora12(s.hora_dormir)}–${hora12(s.hora_despertar)}`:"–",hm(s.sueno_real_min),vr(s.eficiencia_pct,"%"),hm(s.profundo_min),hm(s.rem_min),hm(s.despierto_min),vr(s.latencia_min," min"),vr(s.fc_sueno_ppm),vr(s.vfc_ms),vr(s.spo2_prom,"%"),vr(s.resp_min),vr(s.puntuacion_sueno)]));
+  }
+
+  // Actividad
+  H+=`<h2>👟 Actividad diaria</h2>`;
+  if(!act.length) H+=`<div class="nota">Sin días de actividad registrados en el periodo.</div>`;
+  else{
+    H+=`<div class="resumen">${caja(vr(prom(act,"pasos")),"pasos promedio")}${caja(vr(prom(act,"tiempo_actividad_min")," min"),"actividad promedio")}${caja(vr(prom(act,"kcal_total")),"kcal quemadas promedio")}${caja(act.length,"días registrados")}</div>`;
+    H+=tablaRep(["Día","Pasos","Min activos","Kcal actividad","Kcal total","Km","Pisos","Min ejercicio"],act.map(a=>[fechaRep(a.fecha),vr(a.pasos),vr(a.tiempo_actividad_min),vr(a.kcal_actividad),vr(a.kcal_total),vr(a.distancia_km),vr(a.pisos),vr(a.tiempo_ejercicio_min)]));
+  }
+
+  // Ejercicio
+  H+=`<h2>🏋️ Ejercicio</h2>`;
+  if(!ejs.length && !ses.length) H+=`<div class="nota">Sin entrenamientos registrados en el periodo.</div>`;
+  if(ejs.length) H+=`<div class="nota" style="margin-bottom:4px"><b>Medido por el reloj</b></div>`+tablaRep(["Día","Tipo","Hora","Duración","Kcal","FC prom.","FC máx.","Km"],ejs.map(e=>[fechaRep(e.fecha),esc(e.ej_tipo||"–")+(e.ej_automatico?" (auto)":""),hora12(e.ej_hora)||"–",e.ej_duracion_min!=null?hm(e.ej_duracion_min):"–",vr(e.ej_kcal),vr(e.ej_fc_prom),vr(e.ej_fc_max),vr(e.ej_distancia_km)]));
+  if(ses.length) H+=`<div class="nota" style="margin:8px 0 4px"><b>Rutinas de fuerza registradas en la app</b></div>`+tablaRep(["Día","Rutina","Duración","Ejercicios","Volumen"],ses.map(s=>[fechaRep(s.fecha),esc(s.nombre),durTxt((new Date(s.fin)-new Date(s.inicio))/1000),esc((s.ejercicios||[]).map(e=>e.n).join(", ").slice(0,90))||"–",s.volumen?`${num(Math.round(s.volumen))} ${UNI()}`:"–"])).replace(/<td>([^<]{60,})<\/td>/g,'<td style="white-space:normal;text-align:left;min-width:180px">$1</td>');
+
+  // ECG y estudios
+  H+=`<h2>❤️ Electrocardiogramas y estudios</h2>`;
+  if(!est.length) H+=`<div class="nota">Sin estudios en el periodo.</div>`;
+  else{
+    H+=tablaRep(["Día","Hora","Estudio","Resultado","FC","Síntomas","Archivo"],est.map(r=>[fechaRep(r.fecha),hora12(r.datos.ecg_hora)||"–",r.tipo==="ecg"?"ECG reloj (1 derivación)":esc(r.datos.estudio_nombre||"Estudio"),esc(r.datos.ecg_resultado||"–"),vr(r.datos.ecg_fc_ppm," ppm"),esc(r.datos.ecg_sintomas||"–"),ligas[r.id]?`<a href="${ligas[r.id]}" target="_blank">Ver PDF</a>`:"–"]));
+    if(Object.keys(ligas).length) H+=`<div class="nota">Los enlaces a los PDF originales funcionan 30 días a partir de hoy.</div>`;
+  }
+
+  // Alimentación
+  H+=`<h2>🍽️ Alimentación (registro en la app)</h2>`;
+  const porDia={}; com.forEach(c=>{ const d=porDia[c.fecha]||(porDia[c.fecha]={k:0,p:0}); d.k+=+c.kcal||0; d.p+=+c.proteina||0; });
+  const dd=Object.values(porDia), m=metas(P);
+  if(!dd.length) H+=`<div class="nota">Sin comidas registradas en el periodo.</div>`;
+  else H+=`<div class="resumen">${caja(num(Math.round(dd.reduce((a,b)=>a+b.k,0)/dd.length)),"kcal/día promedio")}${caja(num(m.kcal),"meta kcal/día")}${caja(num(Math.round(dd.reduce((a,b)=>a+b.p,0)/dd.length))+" g","proteína/día promedio")}${caja(dd.length,"días con registro")}</div>`;
+
+  H+=`<p class="nota" style="margin-top:22px">Datos tomados de dispositivos de uso personal (reloj inteligente y báscula de bioimpedancia) y de registros manuales; son estimaciones para seguimiento y no sustituyen estudios clínicos. El ECG del reloj es de una sola derivación.</p></div>`;
+
+  const R=$("#reporte");
+  R.innerHTML=`<div class="rbar"><button class="btn" id="rpPrint">🖨️ Guardar como PDF</button><button class="btn sec" id="rpClose" style="width:auto;padding:11px 18px">Cerrar</button></div>
+    <div class="small mut noprint" style="max-width:800px;margin:10px auto 0;padding:0 18px">Al tocar <b>Guardar como PDF</b>, en la ventana de impresión elige <b>"Guardar como PDF"</b> como impresora. Luego lo puedes mandar por WhatsApp o correo.</div>${H}`;
+  R.classList.remove("hidden"); document.body.style.overflow="hidden"; R.scrollTop=0;
+  R.querySelector("#rpClose").onclick=()=>{ R.classList.add("hidden"); R.innerHTML=""; document.body.style.overflow=""; };
+  R.querySelector("#rpPrint").onclick=()=>{ const t=document.title; document.title=`Reporte salud ${P.nombre} ${hoy}`; window.print(); setTimeout(()=>document.title=t,1500); };
 }
 
 /* ---------- arranque ---------- */
