@@ -1401,7 +1401,7 @@ const C_SAL={
     ["profundo_min","Sueño profundo","","min"],["rem_min","Sueño REM","","min"],["ligero_min","Sueño ligero","","min"],["despierto_min","Despierto","","min"],
     ["fc_sueno_ppm","Frecuencia cardiaca dormido","ppm","n"],["vfc_ms","Variabilidad cardiaca (VFC)","ms","n"],["resp_min","Respiración","resp/min","n"],
     ["spo2_prom","Oxígeno en sangre promedio","%","n"],["spo2_min","Oxígeno en sangre mínimo","%","n"],["temp_piel_dif","Temperatura de la piel vs referencia","°C","n"],
-    ["ronquidos_min","Ronquidos","min","n"],["puntuacion_energia","Puntuación de energía","","n"]],
+    ["ronquidos_min","Ronquidos","min","n"],["siesta_min","Siesta","","min"],["siesta_horario","Horario de la siesta","","t"],["puntuacion_energia","Puntuación de energía","","n"]],
   actividad:[["pasos","Pasos","","n"],["tiempo_actividad_min","Tiempo de actividad","min","n"],["kcal_actividad","Calorías de actividad","kcal","n"],["kcal_total","Calorías quemadas en total","kcal","n"],
     ["distancia_km","Distancia","km","n"],["pisos","Pisos","","n"],["tiempo_ejercicio_min","Tiempo de ejercicio","min","n"],["min_fc_elevada","Con ritmo cardiaco elevado","min","n"],
     ["kcal_ejercicio","Calorías de ejercicio","kcal","n"],["fc_reposo_ppm","Frecuencia cardiaca en reposo","ppm","n"]],
@@ -1469,7 +1469,7 @@ function pintarSueno(){
     <div class="card">
       <h2>Última noche · ${fechaBonita(u.fecha)}</h2>
       <div class="row" style="margin-bottom:12px">
-        <div class="grow"><div style="font-size:30px;font-weight:800;line-height:1">${hm(d.sueno_real_min)}</div><div class="small mut">sueño real${d.hora_dormir?` · ${hora12(d.hora_dormir)} a ${hora12(d.hora_despertar)}`:""}</div></div>
+        <div class="grow"><div style="font-size:30px;font-weight:800;line-height:1">${hm(d.sueno_real_min)}</div><div class="small mut">sueño real${d.hora_dormir?` · ${hora12(d.hora_dormir)} a ${hora12(d.hora_despertar)}`:""}${d.siesta_min?` · + siesta ${hm(d.siesta_min)}${d.siesta_horario?` (${esc(d.siesta_horario)})`:""}`:""}</div></div>
         ${d.puntuacion_sueno!=null?`<div class="stat"><b style="font-size:30px">${num(d.puntuacion_sueno)}</b><small>puntuación</small></div>`:""}
       </div>
       ${barraFases(d)}
@@ -1488,7 +1488,7 @@ function pintarSueno(){
       <div id="chartSueno">${grafSalud(L,GS[GRAF_SUENO][1])}</div>
     </div>
     <div class="card"><h2>Noches</h2>${[...L].reverse().slice(0,60).map(r=>itemSal(r,fechaBonita(r.fecha),
-      [r.datos.puntuacion_sueno!=null?`puntuación ${num(r.datos.puntuacion_sueno)}`:"", r.datos.eficiencia_pct!=null?`eficiencia ${num(r.datos.eficiencia_pct)}%`:""].filter(Boolean).join(" · ")||"sueño",
+      [r.datos.puntuacion_sueno!=null?`puntuación ${num(r.datos.puntuacion_sueno)}`:"", r.datos.eficiencia_pct!=null?`eficiencia ${num(r.datos.eficiencia_pct)}%`:"", r.datos.siesta_min?`+ siesta ${hm(r.datos.siesta_min)}`:""].filter(Boolean).join(" · ")||"sueño",
       hm(r.datos.sueno_real_min))).join("")}</div>`;
   box.querySelectorAll("#segSueno button").forEach(b=>b.onclick=()=>{ GRAF_SUENO=b.dataset.c; box.querySelectorAll("#segSueno button").forEach(x=>x.classList.toggle("on",x===b)); $("#chartSueno").innerHTML=grafSalud(L,GS[GRAF_SUENO][1]); });
   ligarItems(box);
@@ -1546,7 +1546,7 @@ async function abrirArchivo(path){
 function verSalud(r){
   if(!r) return;
   const filas=(C_SAL[r.tipo]||[]).filter(c=>r.datos[c[0]]!=null&&r.datos[c[0]]!=="").map(c=>
-    `<div class="ing" style="padding:9px 0;align-items:center"><span>${c[1]}</span><span style="text-align:right">${c[3]==="t"&&/hora|dormir|despertar/.test(c[0])?esc(hora12(r.datos[c[0]])):valSal(c,r.datos[c[0]])}</span></div>`).join("");
+    `<div class="ing" style="padding:9px 0;align-items:center"><span>${c[1]}</span><span style="text-align:right">${c[3]==="t"&&/(^|_)hora($|_)/.test(c[0])?esc(hora12(r.datos[c[0]])):valSal(c,r.datos[c[0]])}</span></div>`).join("");
   const h=abrirHoja(`
     <h3>${T_SAL[r.tipo][1]} ${T_SAL[r.tipo][0]}</h3>
     <div class="small mut" style="margin:-6px 0 10px">${fechaBonita(r.fecha)}</div>
@@ -1569,7 +1569,7 @@ function verSalud(r){
 function camposForm(tipo,d){
   return `<div class="grid2">${(C_SAL[tipo]||[]).map(c=>{
     const v=d[c[0]]??"";
-    const tipoIn = c[3]==="t" ? (/hora|dormir|despertar/.test(c[0])?"time":"text") : "number";
+    const tipoIn = c[3]==="t" ? (/(^|_)hora($|_)/.test(c[0])?"time":"text") : "number";
     return `<div class="mbox"${c[3]==="t"&&tipoIn==="text"?' style="grid-column:1/-1"':""}><span>${c[1]}${c[3]==="min"?" (min)":c[2]?` (${c[2]})`:""}</span><input data-k="${c[0]}" data-f="${c[3]}" type="${tipoIn}" ${tipoIn==="number"?'inputmode="decimal" step="any"':""} value="${esc(v)}"></div>`;
   }).join("")}</div>`;
 }
@@ -1765,8 +1765,8 @@ async function generarReporte(dias){
     H+=`<div class="resumen">${caja(hm(pm("sueno_real_min")),"sueño real promedio")}${caja(vr(pm("eficiencia_pct"),"%"),"eficiencia promedio")}${caja(hm(pm("profundo_min")),"profundo promedio")}${caja(hm(pm("rem_min")),"REM promedio")}
       ${caja(vr(pm("fc_sueno_ppm")," ppm"),"FC dormido promedio")}${caja(vr(pm("vfc_ms")," ms"),"VFC promedio")}${caja(vr(pm("spo2_prom"),"%"),"oxígeno promedio")}${caja(vr(pm("puntuacion_sueno")),"puntuación promedio")}</div>
       <div class="nota" style="margin-bottom:6px">${sue.length} noche${sue.length>1?"s":""} registrada${sue.length>1?"s":""}.</div>`;
-    H+=tablaRep(["Noche (despertó)","Horario","Sueño real","Efic.","Profundo","REM","Despierto","Latencia","FC","VFC","SpO₂","Resp.","Punt."],
-      sue.map(s=>[fechaRep(s.fecha),s.hora_dormir?`${hora12(s.hora_dormir)}–${hora12(s.hora_despertar)}`:"–",hm(s.sueno_real_min),vr(s.eficiencia_pct,"%"),hm(s.profundo_min),hm(s.rem_min),hm(s.despierto_min),vr(s.latencia_min," min"),vr(s.fc_sueno_ppm),vr(s.vfc_ms),vr(s.spo2_prom,"%"),vr(s.resp_min),vr(s.puntuacion_sueno)]));
+    H+=tablaRep(["Noche (despertó)","Horario","Sueño real","Efic.","Profundo","REM","Despierto","Latencia","FC","VFC","SpO₂","Resp.","Siesta","Punt."],
+      sue.map(s=>[fechaRep(s.fecha),s.hora_dormir?`${hora12(s.hora_dormir)}–${hora12(s.hora_despertar)}`:"–",hm(s.sueno_real_min),vr(s.eficiencia_pct,"%"),hm(s.profundo_min),hm(s.rem_min),hm(s.despierto_min),vr(s.latencia_min," min"),vr(s.fc_sueno_ppm),vr(s.vfc_ms),vr(s.spo2_prom,"%"),vr(s.resp_min),s.siesta_min?hm(s.siesta_min):"–",vr(s.puntuacion_sueno)]));
   }
 
   // Actividad

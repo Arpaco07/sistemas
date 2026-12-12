@@ -110,6 +110,8 @@ const ESQUEMA_SALUD = {
           spo2_min: N("Oxígeno en sangre mínimo durante el sueño, %"),
           temp_piel_dif: N("Temperatura de la piel al dormir, diferencia contra la referencia en °C"),
           ronquidos_min: N("Tiempo roncando en minutos"),
+          siesta_min: N("Duración de la siesta añadida, en minutos"),
+          siesta_horario: S("Horario de la siesta, ej. 06:48–07:20"),
           // actividad del día
           pasos: N("Pasos del día"),
           tiempo_actividad_min: N("Tiempo de actividad del día, minutos"),
@@ -277,7 +279,8 @@ Si dice "Hoy" usa ${hoy}; si dice "Ayer", el día anterior. Si la fecha no apare
 En "imagenes" pon los números de los archivos que usaste para cada registro.
 
 Cómo se llama cada dato en Samsung Health (búscalos todos, pueden venir en distintas capturas de la misma noche o del mismo día):
-- Sueño: "Puntuación del sueño" → puntuacion_sueno; "Tiempo en la cama" (ej. 6 h 57 min, 11:50 p.m. - 6:47 a.m.) → tiempo_cama_min; "Horas de sueño" → horas_sueno_min y su horario → hora_dormir / hora_despertar; "Tiempo de sueño real" → sueno_real_min; "Eficiencia del sueño" → eficiencia_pct; "Latencia del sueño" → latencia_min; fases "Despierto / REM / Ligero / Profundo" → despierto_min / rem_min / ligero_min / profundo_min; "Frecuencia cardiaca durante el sueño" (promedio) → fc_sueno_ppm; "Variabilidad de la frecuencia cardiaca durante el sueño" (ms) → vfc_ms; "Frecuencia respiratoria durante el sueño" → resp_min; "Oxígeno en la sangre" → spo2_prom (si dice "No hay datos", null); "Temperatura de la piel" → temp_piel_dif; "Ronquido" → ronquidos_min; "Puntuación energía" → puntuacion_energia.
+- Sueño: "Puntuación del sueño" → puntuacion_sueno; "Tiempo en la cama" (ej. 6 h 57 min, 11:50 p.m. - 6:47 a.m.) → tiempo_cama_min; "Horas de sueño" → horas_sueno_min y su horario → hora_dormir / hora_despertar; "Tiempo de sueño real" → sueno_real_min; "Eficiencia del sueño" → eficiencia_pct; "Latencia del sueño" → latencia_min; fases "Despierto / REM / Ligero / Profundo" → despierto_min / rem_min / ligero_min / profundo_min; "Frecuencia cardiaca durante el sueño" (promedio) → fc_sueno_ppm; "Variabilidad de la frecuencia cardiaca durante el sueño" (ms) → vfc_ms; "Frecuencia respiratoria durante el sueño" → resp_min; "Oxígeno en la sangre" → spo2_prom (si dice "No hay datos", null); "Temperatura de la piel" → temp_piel_dif; "Ronquido" → ronquidos_min; "Puntuación energía" → puntuacion_energia (si hay varias, la más reciente).
+- Siesta: si dice "1 siesta añadida" o hay un segundo horario de sueño (ej. 6:48 a.m. - 7:20 a.m.), ponla en siesta_min y siesta_horario. hora_dormir / hora_despertar son de la noche principal. Puntuación, horas de sueño y sueño real van tal como los muestra la pantalla principal (ya incluyen la siesta); las fases, FC, VFC y demás son de la noche principal. Todo va en el MISMO registro de sueño del día.
 - Actividad diaria: "Pasos" → pasos; "Tiempo de actividad" → tiempo_actividad_min; "Calorías de la actividad" → kcal_actividad; "Total de calorías quemadas" → kcal_total; "Distancia durante la actividad" → distancia_km; "Pisos" → pisos; "Tiempo de ejercicio" → tiempo_ejercicio_min; "Tiempo de actividad con ritmo cardiaco elevado" → min_fc_elevada; "Calorías del ejercicio" → kcal_ejercicio. Las metas (ej. "/6,000") NO son el dato.
 Revisa cada archivo completo, de arriba abajo, antes de responder. No dejes en null un dato que sí aparece.`,
       }];
