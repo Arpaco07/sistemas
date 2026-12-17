@@ -72,6 +72,22 @@ const ESQUEMA_BASCULA = {
     proteina_pct: N("Proteína en %"),
     metabolismo_kcal: N("Metabolismo basal en kcal"),
     edad_metabolica: N("Edad metabólica en años"),
+    agua_kg: N("Masa de agua corporal en kg, si la da en kg"),
+    proteina_kg: N("Masa proteica en kg, si la da en kg"),
+    grasa_subcut_pct: N("Grasa subcutánea en %"),
+    whr: N("WHR, proporción cintura-cadera"),
+    smi: N("SMI, índice de masa muscular esquelética (kg/m²)"),
+    puntuacion_corporal: N("Puntuación corporal sobre 100"),
+    seg_grasa_brazo_izq: N("Grasa del brazo izquierdo en kg (análisis segmental)"),
+    seg_grasa_brazo_der: N("Grasa del brazo derecho en kg"),
+    seg_grasa_torso: N("Grasa del torso en kg"),
+    seg_grasa_pierna_izq: N("Grasa de la pierna izquierda en kg"),
+    seg_grasa_pierna_der: N("Grasa de la pierna derecha en kg"),
+    seg_musculo_brazo_izq: N("Músculo del brazo izquierdo en kg (balance muscular)"),
+    seg_musculo_brazo_der: N("Músculo del brazo derecho en kg"),
+    seg_musculo_torso: N("Músculo del torso en kg"),
+    seg_musculo_pierna_izq: N("Músculo de la pierna izquierda en kg"),
+    seg_musculo_pierna_der: N("Músculo de la pierna derecha en kg"),
   },
   required: ["es_bascula", "peso_kg"],
 };
@@ -253,10 +269,13 @@ Deno.serve(async (req) => {
       if (!body.imagen) return json({ error: "Falta la imagen" }, 400);
       const out = await gemini(
         [
-          { text: `Esta es una captura de la app de una báscula de bioimpedancia. Extrae los datos tal como aparecen, sin calcular ni inventar nada. Si un dato no aparece, déjalo en null. Convierte libras a kg si es necesario. No confundas el peso de un componente (kg) con su porcentaje (%).` },
+          { text: `Este es un reporte (captura o PDF) de una báscula de bioimpedancia, normalmente RENPHO MorphoScan de 8 electrodos ("Informe de análisis de composición corporal"). Extrae los datos tal como aparecen, sin calcular ni inventar nada. Si un dato no aparece, déjalo en null. Convierte libras a kg si es necesario. No confundas el peso de un componente (kg) con su porcentaje (%): si el agua o la proteína vienen en kg, ponlas en agua_kg / proteina_kg y deja agua_pct / proteina_pct en null salvo que el % aparezca escrito. "Peso corporal sin grasa" es masa_magra_kg; "Masa muscular" es musculo_kg; "Masa ósea" es hueso_kg; "Tasa Metabólica Basal" es metabolismo_kcal. Del "Análisis segmental de grasa" toma los kg de grasa de cada brazo, torso y pierna; del "Balance muscular" toma los kg de músculo de cada segmento (no los porcentajes). La fecha de la prueba va en fecha (YYYY-MM-DD) y la hora en hora (HH:MM, 24 h).` },
           { inline_data: { mime_type: body.mime || "image/jpeg", data: body.imagen } },
         ],
         ESQUEMA_BASCULA,
+        undefined,
+        50000,
+        true,
       );
       return json({ bascula: out });
     }

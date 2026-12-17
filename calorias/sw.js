@@ -1,5 +1,5 @@
 // Calorías Familia — service worker (network-first, solo el cascarón de la app)
-const CACHE = 'calorias-v14';
+const CACHE = 'calorias-v15';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

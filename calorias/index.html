@@ -259,8 +259,8 @@
     <div id="sPeso">
     <div class="card">
       <h2>Registrar peso</h2>
-      <button class="btn" id="bBascula">📷 Leer captura de la báscula</button>
-      <div class="small mut" style="margin:8px 2px 12px">La IA lee peso, grasa, músculo y demás. Lo ideal: al despertar, en ayunas, después de ir al baño y antes de hacer ejercicio.</div>
+      <button class="btn" id="bBascula">📷 Leer reporte de la báscula (PDF o captura)</button>
+      <div class="small mut" style="margin:8px 2px 12px">Sube el PDF de RENPHO o una captura. La IA lee peso, grasa, músculo, grasa por zona del cuerpo y demás, y guarda el PDF para el médico. Lo ideal: al despertar, en ayunas, después de ir al baño y antes de hacer ejercicio.</div>
       <div class="small mut" style="margin:0 2px 6px">O a mano:</div>
       <div class="row">
         <input id="pFecha" type="date" style="padding:12px;border:1px solid var(--line);border-radius:12px;flex:1;min-width:0">
@@ -310,7 +310,7 @@
 <div id="reporte" class="hidden"></div>
 <input type="file" id="fCamara" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="fGaleria" accept="image/*" class="hidden">
-<input type="file" id="fBascula" accept="image/*" class="hidden">
+<input type="file" id="fBascula" accept="image/*,application/pdf" class="hidden">
 <div id="sheets"></div>
 
 <script>
@@ -828,10 +828,25 @@ const CAMPOS_BASCULA=[
   ["peso_kg","Peso","kg"],["imc","IMC",""],["grasa_pct","Grasa","%"],["grasa_kg","Grasa","kg"],
   ["masa_magra_kg","Masa magra (sin grasa)","kg"],["musculo_kg","Músculo","kg"],["musculo_esq_kg","Músculo esquelético","kg"],
   ["agua_pct","Agua","%"],["grasa_visceral","Grasa visceral",""],["hueso_kg","Hueso","kg"],["proteina_pct","Proteína","%"],
-  ["metabolismo_kcal","Metabolismo basal","kcal"],["edad_metabolica","Edad metabólica","años"]];
-let PESOS=[], CAMPO_GRAF="peso_kg";
+  ["metabolismo_kcal","Metabolismo basal","kcal"],["edad_metabolica","Edad metabólica","años"],
+  ["grasa_subcut_pct","Grasa subcutánea","%"],["whr","Cintura-cadera (WHR)",""],["smi","Índice de músculo (SMI)","kg/m²"],
+  ["puntuacion_corporal","Puntuación corporal","/100"]];
+const NOM_BASC={renpho:"RENPHO",china:"Báscula anterior",manual:"A mano"};
+const SEGS=[["brazo_izq","Brazo izq."],["brazo_der","Brazo der."],["torso","Torso"],["pierna_izq","Pierna izq."],["pierna_der","Pierna der."]];
+let PESOS=[], CAMPO_GRAF="peso_kg", BASC_ACT="renpho";
+// El peso se compara entre básculas; la composición (grasa, músculo, visceral…) solo con la misma báscula
+const ptsGraf=c=> c==="peso_kg" ? PESOS : PESOS.filter(p=>(p.bascula||"renpho")===BASC_ACT);
+function notaBasc(c){ return c!=="peso_kg" && PESOS.some(p=>p.bascula==="china") ? `<div class="small mut" style="margin-bottom:4px">Solo mediciones de ${NOM_BASC[BASC_ACT]||BASC_ACT}: cada báscula calcula distinto la composición.</div>` : ""; }
 document.querySelectorAll("#segPeso button").forEach(b=>b.onclick=()=>{ CAMPO_GRAF=b.dataset.c;
-  document.querySelectorAll("#segPeso button").forEach(x=>x.classList.toggle("on",x===b)); $("#chartPeso").innerHTML=grafLinea(PESOS.slice(-60),CAMPO_GRAF); });
+  document.querySelectorAll("#segPeso button").forEach(x=>x.classList.toggle("on",x===b)); $("#chartPeso").innerHTML=notaBasc(CAMPO_GRAF)+grafLinea(ptsGraf(CAMPO_GRAF).slice(-60),CAMPO_GRAF); });
+function htmlSegmentos(sg){
+  if(!sg||(!sg.grasa&&!sg.musculo)) return "";
+  const v=(o,k)=>o&&o[k]!=null?r1(o[k]):"–";
+  return `<h2 style="margin-top:14px">Por zona del cuerpo</h2>
+    <div class="ing small mut" style="padding:4px 0"><span>Zona</span><span style="display:flex;gap:18px"><span style="width:54px;text-align:right">Grasa</span><span style="width:54px;text-align:right">Músculo</span></span></div>
+    ${SEGS.map(([k,n])=>`<div class="ing" style="padding:7px 0"><span>${n}</span><span style="display:flex;gap:18px"><b style="width:54px;text-align:right">${v(sg.grasa,k)}</b><b style="width:54px;text-align:right">${v(sg.musculo,k)}</b></span></div>`).join("")}
+    <div class="small mut" style="margin-top:4px">En kg. Útil para ver dónde se acumula la grasa y si el músculo está parejo de ambos lados.</div>`;
+}
 
 function difTxt(v){ return (v>0?"+":"")+r1(v); }
 async function cargarPesos(){
@@ -839,6 +854,9 @@ async function cargarPesos(){
   const { data, error } = await sb.from("pesos").select("*").eq("perfil_id",P.id).order("fecha");
   if(error) return toast("Error: "+error.message);
   const pts=PESOS=data||[];
+  const conComp=pts.filter(p=>p.grasa_pct!=null||p.grasa_visceral!=null);
+  BASC_ACT=conComp.length?(conComp[conComp.length-1].bascula||"renpho"):"renpho";
+  const misma=pts.filter(p=>(p.bascula||"renpho")===BASC_ACT);
   $("#pKg").value = pts.length ? pts[pts.length-1].peso_kg : (P.peso_kg||"");
   if(pts.length){
     const a=+pts[pts.length-1].peso_kg, i=+pts[0].peso_kg, dif=a-i;
@@ -847,17 +865,17 @@ async function cargarPesos(){
     $("#wSem").textContent = pts.length>1 ? difTxt(dif/semanas) : "–";
   } else { $("#wAct").textContent="–"; $("#wCambio").textContent="–"; $("#wSem").textContent="–"; }
   // composición corporal (si hay datos de báscula)
-  const conG=pts.filter(p=>p.grasa_pct!=null), conM=pts.filter(p=>p.masa_magra_kg!=null), conV=pts.filter(p=>p.grasa_visceral!=null);
+  const conG=misma.filter(p=>p.grasa_pct!=null), conM=misma.filter(p=>p.masa_magra_kg!=null), conV=misma.filter(p=>p.grasa_visceral!=null);
   const hay=conG.length||conM.length||conV.length;
   $("#wComp").classList.toggle("hidden",!hay); $("#segPeso").classList.toggle("hidden",!hay);
   const ult=(arr,c)=>arr.length?r1(arr[arr.length-1][c])+(arr.length>1?`<span class="small mut" style="font-weight:400"> ${difTxt(arr[arr.length-1][c]-arr[0][c])}</span>`:""):"–";
   $("#wGrasa").innerHTML=ult(conG,"grasa_pct"); $("#wMusc").innerHTML=ult(conM,"masa_magra_kg"); $("#wVisc").innerHTML=ult(conV,"grasa_visceral");
   const pintaCol=(id,arr,c)=>{ const st=arr.length?estadoDato(c,arr[arr.length-1][c],arr[arr.length-1]):null; $(id).style.color=st?COL_EST[st[1]][1]:""; };
   pintaCol("#wGrasa",conG,"grasa_pct"); pintaCol("#wVisc",conV,"grasa_visceral");
-  $("#chartPeso").innerHTML=grafLinea(pts.slice(-60),hay?CAMPO_GRAF:"peso_kg");
-  pintarTodos(pts);
+  { const c=hay?CAMPO_GRAF:"peso_kg"; $("#chartPeso").innerHTML=notaBasc(c)+grafLinea(ptsGraf(c).slice(-60),c); }
+  pintarTodos(misma);
   $("#listaPesos").innerHTML = pts.length ? `<h2>Registros</h2>`+[...pts].reverse().slice(0,30).map(p=>`
-    <div class="row" data-id="${p.id}"><span class="grow">${fechaBonita(p.fecha)}${p.grasa_pct!=null?`<br><span class="small mut">${r1(p.grasa_pct)} % grasa${p.masa_magra_kg!=null?` · magra ${r1(p.masa_magra_kg)} kg`:""}${p.grasa_visceral!=null?` · visceral ${r1(p.grasa_visceral)}`:""}</span>`:""}</span>
+    <div class="row" data-id="${p.id}"><span class="grow">${fechaBonita(p.fecha)}${p.grasa_pct!=null?`<br><span class="small mut">${r1(p.grasa_pct)} % grasa${p.masa_magra_kg!=null?` · magra ${r1(p.masa_magra_kg)} kg`:""}${p.grasa_visceral!=null?` · visceral ${r1(p.grasa_visceral)}`:""}${p.bascula&&p.bascula!=="renpho"?` · ${NOM_BASC[p.bascula]||p.bascula}`:""}</span>`:""}</span>
     <b>${r1(p.peso_kg)} kg</b><span class="mut" style="padding:0 2px 0 8px">›</span></div>`).join("")
     : `<div class="empty">Sin registros de peso.</div>`;
   document.querySelectorAll("#listaPesos .row[data-id]").forEach(r=>{ r.style.cursor="pointer"; r.onclick=()=>verRegistro(PESOS.find(p=>p.id===r.dataset.id)); });
@@ -883,6 +901,7 @@ function estadoDato(k,v,reg){
     case "proteina_pct": return v<16?["Bajo","bajo"]: v<=20?["Saludable","ok"]:["Alto","ok"];
     case "musculo_esq_kg": { if(!reg||!reg.peso_kg) return null; const pc=v/reg.peso_kg*100, r=m?[24,30]:[33,39];
       return pc<r[0]?["Bajo","bajo"]: pc<=r[1]?["Saludable","ok"]:["Excelente","ok"]; }
+    case "whr": return m ? (v<0.90?["Saludable","ok"]: v<1.0?["Alto","alto"]:["Muy alto","muy"]) : (v<0.85?["Saludable","ok"]: v<0.9?["Alto","alto"]:["Muy alto","muy"]);
     case "edad_metabolica": return v<=e?["Bien (≤ tu edad)","ok"]: v<=e+5?["Arriba de tu edad","alto"]:["Muy arriba de tu edad","muy"];
     default: return null;
   }
@@ -908,13 +927,16 @@ function pintarTodos(pts){
   box.innerHTML=`<h2>Todos tus datos · ${fechaBonita(u.fecha)}</h2>
     ${ant?`<div class="small mut" style="margin:-4px 0 6px">Cambio contra ${fechaBonita(ant.fecha).toLowerCase()}. Toca un dato para ver su gráfica.</div>`:`<div class="small mut" style="margin:-4px 0 6px">Toca un dato para ver su gráfica.</div>`}
     ${filas}
-    <div class="small mut" style="margin-top:10px">Rangos de referencia generales para ${P.sexo==="m"?"mujer":"hombre"} de ${P.edad} años. Las básculas de bioimpedancia son estimaciones: fíjate en la tendencia.</div>`;
+    ${htmlSegmentos(u.segmentos)}
+    ${u.reporte?`<button class="btn sec" id="wPdf" style="margin-top:12px">📄 Ver reporte PDF de la báscula</button>`:""}
+    <div class="small mut" style="margin-top:10px">Medido con ${NOM_BASC[u.bascula]||"la báscula"}. Rangos de referencia generales para ${P.sexo==="m"?"mujer":"hombre"} de ${P.edad} años. Las básculas de bioimpedancia son estimaciones: fíjate en la tendencia.</div>`;
   box.classList.remove("hidden");
+  const wp=box.querySelector("#wPdf"); if(wp) wp.onclick=()=>abrirArchivo(u.reporte);
   box.querySelectorAll("[data-graf]").forEach(r=>r.onclick=()=>{
     CAMPO_GRAF=r.dataset.graf;
     document.querySelectorAll("#segPeso button").forEach(x=>x.classList.toggle("on",x.dataset.c===CAMPO_GRAF));
     const nom=(CAMPOS_BASCULA.find(c=>c[0]===CAMPO_GRAF)||[])[1]||"";
-    $("#chartPeso").innerHTML=`<div class="small mut" style="margin-bottom:4px">${esc(nom)}</div>`+grafLinea(PESOS.slice(-60),CAMPO_GRAF);
+    $("#chartPeso").innerHTML=`<div class="small mut" style="margin-bottom:4px">${esc(nom)}</div>`+notaBasc(CAMPO_GRAF)+grafLinea(ptsGraf(CAMPO_GRAF).slice(-60),CAMPO_GRAF);
     $("#chartPeso").scrollIntoView({behavior:"smooth",block:"center"});
   });
 }
@@ -953,14 +975,27 @@ function reducirAncho(file,maxW,maxH,calidad){
 
 async function leerBascula(file){
   if(!file) return;
-  const h=abrirHoja(`<h3>Leyendo la báscula…</h3><div class="spin"></div><p class="mut" style="text-align:center">La IA está sacando tus datos de la captura. Tarda de 10 a 30 segundos, no cierres.</p>`);
+  const h=abrirHoja(`<h3>Leyendo la báscula…</h3><div class="spin"></div><p class="mut" style="text-align:center">La IA está sacando tus datos del reporte. Tarda de 20 a 60 segundos, no cierres.</p>`);
   try{
-    const img=await reducirAncho(file,720,6000,0.8);
-    const { bascula } = await llamarIA({ accion:"bascula", imagen:img.split(",")[1], mime:"image/jpeg" });
+    const esPdf=file.type==="application/pdf"||/\.pdf$/i.test(file.name);
+    if(esPdf && file.size>8e6) throw new Error("El PDF pesa más de 8 MB");
+    const data = esPdf ? await aBase64(file) : (await reducirAncho(file,900,6000,0.8)).split(",")[1];
+    const { bascula } = await llamarIA({ accion:"bascula", imagen:data, mime: esPdf?"application/pdf":"image/jpeg" });
     cerrarHoja(h);
-    if(bascula.es_bascula===false) toast("No parece una captura de báscula; revisa los datos",4000);
-    hojaBascula(bascula,true);
+    if(bascula.es_bascula===false) toast("No parece un reporte de báscula; revisa los datos",4000);
+    hojaBascula(prepBascula(bascula),true,file);
   }catch(e){ cerrarHoja(h); toast("No se pudo leer: "+e.message,5000); }
+}
+// Ajusta lo que devuelve la IA: % de agua y proteína desde kg, y junta los datos por zona del cuerpo
+function prepBascula(b){
+  const d={...b}, pk=+d.peso_kg;
+  if(d.agua_pct==null && d.agua_kg && pk) d.agua_pct=Math.round(d.agua_kg/pk*1000)/10;
+  if(d.proteina_pct==null && d.proteina_kg && pk) d.proteina_pct=Math.round(d.proteina_kg/pk*1000)/10;
+  const sg={grasa:{},musculo:{}}; let hay=false;
+  for(const t of ["grasa","musculo"]) for(const [k] of SEGS){ const v=d[`seg_${t}_${k}`]; if(v!=null){ sg[t][k]=+v; hay=true; } delete d[`seg_${t}_${k}`]; }
+  if(hay) d.segmentos=sg;
+  delete d.agua_kg; delete d.proteina_kg;
+  return d;
 }
 
 // Ver un registro guardado (solo lectura). Editar/borrar solo desde "Editar".
@@ -971,20 +1006,23 @@ function verRegistro(d){
   }).join("");
   const h=abrirHoja(`
     <h3>${fechaBonita(d.fecha)}</h3>
-    <div class="card" style="margin-bottom:12px">${filas}</div>
+    ${d.bascula?`<div class="small mut" style="margin:-6px 0 10px">Medido con: ${NOM_BASC[d.bascula]||esc(d.bascula)}</div>`:""}
+    <div class="card" style="margin-bottom:12px">${filas}${htmlSegmentos(d.segmentos)}</div>
+    ${d.reporte?`<button class="btn sec" id="vPdf" style="margin-bottom:6px">📄 Ver reporte PDF</button>`:""}
     <button class="btn" id="vReg">← Regresar</button>
     <button class="btn ghost" id="vEdit" style="margin-top:6px">✏️ Editar o corregir</button>`);
   h.querySelector("#vReg").onclick=()=>cerrarHoja(h);
+  const vp=h.querySelector("#vPdf"); if(vp) vp.onclick=()=>abrirArchivo(d.reporte);
   h.querySelector("#vEdit").onclick=()=>{ cerrarHoja(h); hojaBascula(d,false); };
 }
 
 // muestra/edita un registro de báscula (nuevo=true si viene de la IA)
-function hojaBascula(d,nuevo){
+function hojaBascula(d,nuevo,file){
   let fecha = (d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha) && d.fecha<=hoyISO()) ? d.fecha : hoyISO();
   const hora = d.hora ? ` · ${esc(d.hora)}` : "";
   const h=abrirHoja(`
     <h3>${nuevo?"Datos de tu báscula":"Editar "+fechaBonita(d.fecha).toLowerCase()}</h3>
-    ${nuevo?`<div class="small mut" style="margin:-6px 0 12px">Revisa que estén bien y guarda. Puedes corregir cualquier dato.${hora}</div>`:""}
+    ${nuevo?`<div class="small mut" style="margin:-6px 0 12px">Revisa que estén bien y guarda. Puedes corregir cualquier dato.${hora}${d.segmentos?" También leí la grasa y el músculo por zona del cuerpo.":""}${file?" El reporte se guarda para el médico.":""}</div>`:""}
     <label class="field"><span>Fecha</span><input id="bFecha" type="date" value="${fecha}" max="${hoyISO()}" ${nuevo?"":"disabled"}></label>
     <div class="grid2">${CAMPOS_BASCULA.map(([k,n,u])=>`
       <div class="mbox"><span>${n}${u?` (${u})`:""}</span><input data-k="${k}" type="number" inputmode="decimal" step="0.1" value="${d[k]??""}"></div>`).join("")}
@@ -997,9 +1035,20 @@ function hojaBascula(d,nuevo){
     const reg={perfil_id:P.id, fecha: nuevo ? (h.querySelector("#bFecha").value||hoyISO()) : d.fecha};
     h.querySelectorAll("[data-k]").forEach(i=>{ reg[i.dataset.k] = i.value==="" ? null : +i.value; });
     if(!reg.peso_kg||reg.peso_kg<20||reg.peso_kg>350) return toast("El peso no es válido");
-    const b=h.querySelector("#bGuardarB"); b.disabled=true;
+    reg.bascula = nuevo ? "renpho" : (d.bascula||"renpho");
+    if(d.segmentos) reg.segmentos=d.segmentos;
+    const b=h.querySelector("#bGuardarB"); b.disabled=true; b.textContent="Guardando…";
+    if(file){
+      try{
+        const { data:u } = await sb.auth.getUser(); const uid=u?.user?.id||USER?.id;
+        const esPdf=file.type==="application/pdf"||/\.pdf$/i.test(file.name);
+        const path=`${uid}/${P.id}/bascula-${reg.fecha}-${Date.now()}.${esPdf?"pdf":"jpg"}`;
+        const { error:eu } = await sb.storage.from("estudios").upload(path,file,{contentType:esPdf?"application/pdf":(file.type||"image/jpeg")});
+        if(!eu) reg.reporte=path; else toast("No se pudo guardar el PDF; guardo los datos",4000);
+      }catch(e){ toast("No se pudo guardar el PDF; guardo los datos",4000); }
+    }
     const { error } = await sb.from("pesos").upsert(reg,{onConflict:"perfil_id,fecha"});
-    b.disabled=false;
+    b.disabled=false; b.textContent=nuevo?"Guardar":"Guardar cambios";
     if(error) return toast("Error: "+error.message);
     await actualizarPesoPerfil();
     cerrarHoja(h); toast("Guardado ✓"); cargarPesos();
@@ -1658,11 +1707,11 @@ function revisarSalud(regs,arch){
     await cargarSalud();
     if(primero) verSub({sueno:"sSueno",actividad:"sAct",ejercicio:"sAct",ecg:"sEst",estudio:"sEst"}[primero]);
     for(const r of basc){
-      const i=(r.imagenes||[]).map(x=>x-1).find(x=>arch[x]&&arch[x].mime!=="application/pdf");
+      const i=(r.imagenes||[]).map(x=>x-1).find(x=>arch[x]);
       if(i==null) continue;
       verSub("sPeso");
-      const hb=abrirHoja(`<h3>Leyendo la báscula…</h3><div class="spin"></div><p class="mut" style="text-align:center">Tarda de 10 a 30 segundos.</p>`);
-      try{ const { bascula } = await llamarIA({ accion:"bascula", imagen:arch[i].data, mime:"image/jpeg" }); cerrarHoja(hb); hojaBascula(bascula,true); }
+      const hb=abrirHoja(`<h3>Leyendo la báscula…</h3><div class="spin"></div><p class="mut" style="text-align:center">Tarda de 20 a 60 segundos.</p>`);
+      try{ const { bascula } = await llamarIA({ accion:"bascula", imagen:arch[i].data, mime:arch[i].mime }); cerrarHoja(hb); hojaBascula(prepBascula(bascula),true,arch[i].file); }
       catch(e){ cerrarHoja(hb); toast("No se pudo leer la báscula: "+e.message,5000); }
     }
   };
@@ -1745,7 +1794,11 @@ async function generarReporte(dias){
   const base=enPer.length?enPer:pesos.slice(-1);
   if(!base.length) H+=`<div class="nota">Sin mediciones de peso.</div>`;
   else{
-    const ini=base[0], ult=base[base.length-1], dos=base.length>1&&ini.id!==ult.id;
+    // la composición solo se compara contra mediciones de la misma báscula
+    const bU=base[base.length-1].bascula||"renpho", mismaB=base.filter(p=>(p.bascula||"renpho")===bU);
+    const ini=mismaB[0]||base[0], ult=base[base.length-1], dos=mismaB.length>1&&ini.id!==ult.id;
+    if(base.some(p=>p.bascula && p.bascula!==bU && p.grasa_pct!=null))
+      H+=`<div class="nota">A partir del ${fechaRep((mismaB.find(p=>p.grasa_pct!=null)||ult).fecha)} se mide con báscula ${NOM_BASC[bU]||bU} de 8 electrodos. Los datos de composición de la báscula anterior no son comparables y no se mezclan en esta tabla; el peso sí es comparable.</div>`;
     const filas=CAMPOS_BASCULA.filter(([k])=>ult[k]!=null||ini[k]!=null).map(([k,n,un])=>{
       const st=estadoDato(k,ult[k],ult);
       return dos ? [n+(un?` (${un})`:""),vr(ini[k]),vr(ult[k]),(ini[k]!=null&&ult[k]!=null)?difTxt(+ult[k]-+ini[k]):"–",st?st[0]:""]
@@ -1754,7 +1807,12 @@ async function generarReporte(dias){
     H+= dos ? tablaRep(["Dato",`Inicio<br>${fechaCorta(ini.fecha)}`,`Último<br>${fechaCorta(ult.fecha)}`,"Cambio","Clasificación"],filas)
             : tablaRep(["Dato",`Medición<br>${fechaCorta(ult.fecha)}`,"Clasificación"],filas);
     if(enPer.length>=2) H+=`<div style="max-width:520px">${grafLinea(enPer,"peso_kg")}</div><div class="nota">Peso (kg) en el periodo.</div>`;
-    if(enPer.length>1 && enPer.length<=40) H+=tablaRep(["Fecha","Peso kg","% grasa","Masa magra kg","Grasa visceral","% agua"],enPer.map(p=>[fechaRep(p.fecha),vr(p.peso_kg),vr(p.grasa_pct),vr(p.masa_magra_kg),vr(p.grasa_visceral),vr(p.agua_pct)]));
+    if(enPer.length>1 && enPer.length<=40) H+=tablaRep(["Fecha","Báscula","Peso kg","% grasa","Masa magra kg","Grasa visceral","% agua"],enPer.map(p=>[fechaRep(p.fecha),NOM_BASC[p.bascula]||"–",vr(p.peso_kg),vr(p.grasa_pct),vr(p.masa_magra_kg),vr(p.grasa_visceral),vr(p.agua_pct)]));
+    if(ult.segmentos&&(ult.segmentos.grasa||ult.segmentos.musculo)){
+      const g=ult.segmentos.grasa||{}, m=ult.segmentos.musculo||{};
+      H+=tablaRep(["Zona (último)","Grasa kg","Músculo kg"],SEGS.map(([k,n])=>[n,vr(g[k]),vr(m[k])]));
+    }
+    if(ult.reporte){ const { data } = await sb.storage.from("estudios").createSignedUrl(ult.reporte,60*60*24*30); if(data) H+=`<div class="nota"><a href="${data.signedUrl}" target="_blank">Ver reporte completo de la báscula (PDF)</a> · liga válida 30 días.</div>`; }
   }
 
   // Sueño
